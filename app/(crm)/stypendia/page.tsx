@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { cancelScholarship, scholarshipNext, updateScholarship } from "../actions";
+import { cancelScholarship, scholarshipNext, updateScholarship } from "@/app/actions";
 import { SCHOLAR_STAGES } from "@/lib/constants";
 import { getScholarships, getSignals, getStudents } from "@/lib/data";
 import { initials } from "@/lib/format";

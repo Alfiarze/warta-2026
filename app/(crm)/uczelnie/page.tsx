@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { addUni, addUniTask, deleteUniTask, updateUni, updateUniTask } from "../actions";
+import { addUni, addUniTask, deleteUniTask, updateUni, updateUniTask } from "@/app/actions";
 import { UNI_TASK_STATUSES } from "@/lib/constants";
 import { getStudents, getUniTasks, getUnis } from "@/lib/data";
 import { ConfirmButton, Submit } from "@/components/ui";
@@ -35,7 +35,7 @@ export default async function Uczelnie({ searchParams }: { searchParams: Promise
                 border: `1px solid ${on ? "var(--blue)" : "var(--line)"}`, boxShadow: `inset 0 5px 0 ${on ? "var(--blue)" : "#D1DFED"}` }}>
               <span className={`chip ${x.active ? "ok" : "info"}`} style={{ alignSelf: "flex-start" }}>{x.status}</span>
               <span style={{ fontFamily: "var(--serif)", fontSize: 18, fontWeight: 700, lineHeight: 1.3 }}>{x.name}</span>
-              <span className="small" style={{ color: "var(--ink-2)", lineHeight: 1.45 }}>{x.fields}</span>
+              <span className="small" style={{ color: "var(--ink-2)", lineHeight: 1.45 }}>{x.city ? <b>{x.city} · </b> : null}{x.fields}</span>
               <span style={{ display: "flex", gap: 16, marginTop: 4 }}>
                 <span style={{ display: "flex", flexDirection: "column" }}><b style={{ fontSize: 22, color: "var(--blue)" }}>{students.filter((s) => s.uni_id === x.id).length}</b><span className="xs muted">w Indeksie</span></span>
                 <span style={{ display: "flex", flexDirection: "column" }}><b style={{ fontSize: 22, color: "var(--blue)" }}>{tasks.filter((t) => t.uni_id === x.id).length}</b><span className="xs muted">zadania</span></span>
@@ -53,6 +53,7 @@ export default async function Uczelnie({ searchParams }: { searchParams: Promise
             <input type="hidden" name="id" value={selUni.id} />
             <label className="wide">Kierunki<input type="text" name="fields" defaultValue={selUni.fields} /></label>
             <label>Status współpracy<input type="text" name="status" defaultValue={selUni.status} /></label>
+            <label>Miasto<input type="text" name="city" list="miejsca" autoComplete="off" defaultValue={selUni.city ?? ""} /></label>
             <label>Kontakt na uczelni<input type="text" name="contact" defaultValue={selUni.contact} /></label>
             <label className="check"><input type="checkbox" name="active" value="1" defaultChecked={!!selUni.active} />Współpraca aktywna</label>
             <div className="form-actions"><Submit>Zapisz</Submit></div>
@@ -139,6 +140,7 @@ export default async function Uczelnie({ searchParams }: { searchParams: Promise
         <form action={addUni} className="form" style={{ marginTop: 12 }}>
           <label>Nazwa *<input type="text" name="name" required /></label>
           <label>Skrót<input type="text" name="short" placeholder="np. PWr" /></label>
+          <label>Miasto<input type="text" name="city" list="miejsca" autoComplete="off" /></label>
           <label className="wide">Kierunki<input type="text" name="fields" /></label>
           <label>Status współpracy<input type="text" name="status" placeholder="Nowy kontakt" /></label>
           <label>Kontakt na uczelni<input type="text" name="contact" /></label>

@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { PLACES, SCHOLAR_STAGES, SIGNAL_TYPES, levelName } from "@/lib/constants";
+import { SCHOLAR_STAGES, SIGNAL_TYPES, levelName } from "@/lib/constants";
+import { PLANT, distanceKm } from "@/lib/places";
 import { addDays, today } from "@/lib/format";
 
 const AUTHOR = "Dominika";
@@ -32,8 +33,35 @@ function done() {
   revalidatePath("/", "layout");
 }
 
-function logSignal(studentId: number, type: string, title: string, note = "", date = today(), author = AUTHOR) {
-  db().prepare("INSERT INTO signals (student_id, type, title, note, date, author) VALUES (?, ?, ?, ?, ?, ?)").run(studentId, type, title, note, date, author);
+function logSignal(studentId: number, type: string, title: string, note = "", date = today(), author = AUTHOR, place: string | null = null) {
+  db()
+    .prepare("INSERT INTO signals (student_id, type, title, note, date, author, place) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run(studentId, type, title, note, date, author, place ?? defaultPlace(type, studentId));
+}
+
+type PlaceRow = { name: string; lat: number; lon: number };
+function findPlace(name: string): PlaceRow | undefined {
+  return name ? (db().prepare("SELECT * FROM places WHERE name = ? COLLATE NOCASE").get(name.trim()) as PlaceRow | undefined) : undefined;
+}
+/** Nazwa miejsca w zapisie z bazy (ujednolicona wielkość liter), albo tekst jak wpisano. */
+function placeName(name: string): string {
+  return findPlace(name)?.name ?? name.trim();
+}
+function kmFromPlant(name: string): number | null {
+  const p = findPlace(name);
+  const plant = findPlace(PLANT);
+  return p && plant ? distanceKm(p, plant) : null;
+}
+/** Gdzie zwykle zdarza się dany sygnał: w zakładzie, na uczelni albo w miejscowości rodzinnej. */
+function defaultPlace(type: string, studentId: number): string | null {
+  if (["wizyta", "praktyka", "ocena"].includes(type)) return PLANT;
+  if (["poziom", "krok"].includes(type)) return null;
+  const s = db()
+    .prepare("SELECT s.home, u.city FROM students s LEFT JOIN universities u ON u.id = s.uni_id WHERE s.id = ?")
+    .get(studentId) as { home: string; city: string | null } | undefined;
+  if (!s) return null;
+  if (["targi", "projekt", "temat"].includes(type)) return s.city || s.home || null;
+  return s.home || s.city || null;
 }
 
 function setLevelInternal(studentId: number, level: number, note = "") {
@@ -53,7 +81,7 @@ function studentFields(fd: FormData) {
     uni_id: str(fd, "uni_id") || null,
     year: str(fd, "year"),
     km: int(fd, "km"),
-    home: str(fd, "home"),
+    home: placeName(str(fd, "home")),
     mentor: str(fd, "mentor"),
     grad_year: int(fd, "grad_year"),
     email: str(fd, "email"),
@@ -66,6 +94,7 @@ function studentFields(fd: FormData) {
 
 export async function addStudent(fd: FormData) {
   const f = studentFields(fd);
+  if (f.km === null) f.km = kmFromPlant(f.home);
   const level = Math.min(Math.max(int(fd, "level") ?? 1, 1), 6);
   const consent = str(fd, "consent") ? today() : null;
   const r = db()
@@ -74,7 +103,7 @@ export async function addStudent(fd: FormData) {
     .run({ ...f, level, consent, created: today() });
   const sid = Number(r.lastInsertRowid);
   const type = str(fd, "signal_type") || "kontakt";
-  logSignal(sid, type, SIGNAL_TYPES[type]?.title ?? "Pierwszy kontakt", str(fd, "signal_note") || "Dodany do Indeksu.");
+  logSignal(sid, type, SIGNAL_TYPES[type]?.title ?? "Pierwszy kontakt", str(fd, "signal_note") || "Dodany do Indeksu.", today(), AUTHOR, placeName(str(fd, "signal_place")) || null);
   done();
   redirect(`/studenci/${sid}`);
 }
@@ -82,6 +111,7 @@ export async function addStudent(fd: FormData) {
 export async function updateStudent(fd: FormData) {
   const sid = id(fd);
   const f = studentFields(fd);
+  if (f.km === null) f.km = kmFromPlant(f.home);
   db()
     .prepare(`UPDATE students SET name=@name, field=@field, uni_id=@uni_id, year=@year, km=@km, home=@home, mentor=@mentor, grad_year=@grad_year,
       email=@email, phone=@phone, interests=@interests, preferred_contact=@preferred_contact WHERE id=@id`)
@@ -106,7 +136,7 @@ export async function addSignal(fd: FormData) {
   const sid = id(fd, "student_id");
   const type = str(fd, "type") || "kontakt";
   const title = str(fd, "title") || SIGNAL_TYPES[type]?.title || "Sygnał";
-  logSignal(sid, type, title, str(fd, "note"), str(fd, "date") || today());
+  logSignal(sid, type, title, str(fd, "note"), str(fd, "date") || today(), AUTHOR, placeName(str(fd, "place")) || null);
   done();
 }
 
@@ -176,8 +206,8 @@ export async function deleteTodo(fd: FormData) {
 /* ---------- Wydarzenia ---------- */
 
 export async function addEvent(fd: FormData) {
-  const place = must(fd, "place");
-  if (!PLACES[place]) throw new Error("Nieznane miejsce");
+  const place = findPlace(must(fd, "place"))?.name;
+  if (!place) throw new Error("Nieznane miejsce. Dodaj je najpierw w Planowaniu wyjazdów.");
   const r = db()
     .prepare(`INSERT INTO events (type, title, place, date, time, capacity, gains, signal, invite, agenda, transport)
       VALUES (@type, @title, @place, @date, @time, @capacity, @gains, @signal, @invite, @agenda, @transport)`)
@@ -250,14 +280,14 @@ const PRESENCE: Record<string, { type: string; level: number }> = {
 export async function togglePresent(fd: FormData) {
   const gid = id(fd);
   const g = db()
-    .prepare("SELECT g.*, e.type AS etype, e.title AS etitle, e.date AS edate FROM guests g JOIN events e ON e.id = g.event_id WHERE g.id = ?")
-    .get(gid) as { present: number; student_id: number | null; etype: string; etitle: string; edate: string } | undefined;
+    .prepare("SELECT g.*, e.type AS etype, e.title AS etitle, e.date AS edate, e.place AS eplace FROM guests g JOIN events e ON e.id = g.event_id WHERE g.id = ?")
+    .get(gid) as { present: number; student_id: number | null; etype: string; etitle: string; edate: string; eplace: string } | undefined;
   if (!g) return done();
   const present = g.present ? 0 : 1;
   db().prepare("UPDATE guests SET present = ?, status = 'going' WHERE id = ?").run(present, gid);
   if (present && g.student_id) {
     const p = PRESENCE[g.etype] ?? PRESENCE.region;
-    logSignal(g.student_id, p.type, g.etitle, "Obecność potwierdzona na wydarzeniu.", g.edate <= today() ? g.edate : today());
+    logSignal(g.student_id, p.type, g.etitle, "Obecność potwierdzona na wydarzeniu.", g.edate <= today() ? g.edate : today(), AUTHOR, g.eplace);
     const cur = db().prepare("SELECT level FROM students WHERE id = ?").get(g.student_id) as { level: number };
     if (cur.level < p.level) setLevelInternal(g.student_id, p.level, `Po wydarzeniu: ${g.etitle}`);
   }
@@ -271,15 +301,15 @@ export async function addUni(fd: FormData) {
   const short = str(fd, "short") || name.split(/\s+/).map((w) => w[0]).join("").toUpperCase();
   const uid = (str(fd, "short") || name).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || `u${Date.now()}`;
   db()
-    .prepare("INSERT OR IGNORE INTO universities (id, name, short, fields, status, active, contact) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(uid, name, short, str(fd, "fields"), str(fd, "status") || "Nowy kontakt", str(fd, "active") ? 1 : 0, str(fd, "contact"));
+    .prepare("INSERT OR IGNORE INTO universities (id, name, short, fields, status, active, contact, city) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(uid, name, short, str(fd, "fields"), str(fd, "status") || "Nowy kontakt", str(fd, "active") ? 1 : 0, str(fd, "contact"), placeName(str(fd, "city")) || null);
   done();
 }
 
 export async function updateUni(fd: FormData) {
   db()
-    .prepare("UPDATE universities SET fields = ?, status = ?, contact = ?, active = ? WHERE id = ?")
-    .run(str(fd, "fields"), str(fd, "status"), str(fd, "contact"), str(fd, "active") ? 1 : 0, must(fd, "id"));
+    .prepare("UPDATE universities SET fields = ?, status = ?, contact = ?, active = ?, city = ? WHERE id = ?")
+    .run(str(fd, "fields"), str(fd, "status"), str(fd, "contact"), str(fd, "active") ? 1 : 0, placeName(str(fd, "city")) || null, must(fd, "id"));
   done();
 }
 
@@ -329,4 +359,61 @@ export async function updateScholarship(fd: FormData) {
 export async function cancelScholarship(fd: FormData) {
   db().prepare("DELETE FROM scholarships WHERE student_id = ?").run(id(fd, "student_id"));
   done();
+}
+
+/* ---------- Miejsca ---------- */
+
+export async function addPlace(fd: FormData) {
+  const name = must(fd, "name");
+  const lat = Number(str(fd, "lat").replace(",", "."));
+  const lon = Number(str(fd, "lon").replace(",", "."));
+  if (!(lat >= 49 && lat <= 55 && lon >= 14 && lon <= 24.2)) throw new Error("Współrzędne poza Polską");
+  db().prepare("INSERT INTO places (name, lat, lon) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET lat = excluded.lat, lon = excluded.lon").run(name, lat, lon);
+  done();
+}
+
+/* ---------- Publiczny zapis (formularz dla studentów, np. z kodu QR) ---------- */
+
+const SIGNUP_TYPE: Record<string, string> = { zaklad: "kontakt", uczelnia: "targi", szkola: "szkola", region: "kontakt" };
+
+export async function publicSignup(fd: FormData) {
+  if (str(fd, "website")) redirect("/zapis/dziekujemy"); // pole-pułapka na boty
+  if (!str(fd, "consent")) throw new Error("Bez zgody nie możemy zapisać danych.");
+  const name = must(fd, "name");
+  const eventId = int(fd, "event_id");
+  const ev = eventId
+    ? (db().prepare("SELECT id, title, place, type FROM events WHERE id = ?").get(eventId) as { id: number; title: string; place: string; type: string } | undefined)
+    : undefined;
+  const email = str(fd, "email").toLowerCase();
+  const home = placeName(str(fd, "home"));
+  const uniId = str(fd, "uni_id") || null;
+  const uniOther = str(fd, "uni_other");
+  const field = [str(fd, "field"), uniOther && !uniId ? `(${uniOther})` : ""].filter(Boolean).join(" ");
+
+  const existing = email ? (db().prepare("SELECT id FROM students WHERE lower(email) = ?").get(email) as { id: number } | undefined) : undefined;
+  let sid: number;
+  if (existing) {
+    sid = existing.id;
+  } else {
+    const r = db()
+      .prepare(`INSERT INTO students (name, field, uni_id, year, km, home, mentor, level, next_step, email, phone, interests, consent_date, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, '', 1, ?, ?, ?, ?, ?, ?)`)
+      .run(name, field, uniId, str(fd, "year"), kmFromPlant(home), home, "Nowy zapis przez formularz. Odezwij się w tym tygodniu.",
+        email, str(fd, "phone"), str(fd, "interests"), today(), today());
+    sid = Number(r.lastInsertRowid);
+  }
+  logSignal(sid, ev ? SIGNUP_TYPE[ev.type] ?? "kontakt" : "kontakt", ev ? `Zapis przez formularz: ${ev.title}` : "Zapis przez formularz",
+    str(fd, "interests"), today(), "formularz", ev?.place ?? (home || null));
+  if (ev) {
+    const has = db().prepare("SELECT 1 FROM guests WHERE event_id = ? AND student_id = ?").get(ev.id, sid);
+    if (!has) {
+      const u = uniId ? (db().prepare("SELECT name FROM universities WHERE id = ?").get(uniId) as { name: string } | undefined)?.name : uniOther;
+      db().prepare("INSERT INTO guests (event_id, student_id, name, uni, ride, status) VALUES (?, ?, ?, ?, ?, 'going')").run(ev.id, sid, name, u ?? "", str(fd, "ride"));
+    }
+  }
+  db()
+    .prepare("INSERT INTO todos (title, why, due, href, student_id) VALUES (?, ?, ?, ?, ?)")
+    .run(`Odezwij się: ${name}`, ev ? `Zapisał(a) się na: ${ev.title}` : "Nowy zapis przez formularz.", addDays(today(), 3), `/studenci/${sid}`, sid);
+  done();
+  redirect("/zapis/dziekujemy");
 }

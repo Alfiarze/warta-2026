@@ -1,7 +1,8 @@
 import { db } from "./db";
 import { daysSince } from "./format";
 
-export type Uni = { id: string; name: string; short: string; fields: string; status: string; active: number; contact: string };
+export type Uni = { id: string; name: string; short: string; fields: string; status: string; active: number; contact: string; city: string | null };
+export type Place = { name: string; lat: number; lon: number };
 
 export type Student = {
   id: number; name: string; field: string; uni_id: string | null; year: string; km: number | null; home: string; mentor: string;
@@ -10,12 +11,12 @@ export type Student = {
 };
 
 export type StudentRow = Student & {
-  uni_name: string | null; uni_short: string | null; last_date: string | null; last_title: string | null; signal_count: number; status: Status;
+  uni_name: string | null; uni_short: string | null; uni_city: string | null; last_date: string | null; last_title: string | null; signal_count: number; status: Status;
 };
 
 export type Status = "Aktywny" | "Do kontaktu" | "Uśpiony";
 
-export type Signal = { id: number; student_id: number; type: string; title: string; note: string; date: string; author: string };
+export type Signal = { id: number; student_id: number; type: string; title: string; note: string; date: string; author: string; place: string | null };
 export type Note = { id: number; student_id: number; text: string; author: string; date: string };
 export type Todo = { id: number; title: string; why: string; due: string | null; href: string; student_id: number | null; done: number };
 export type EventRow = {
@@ -32,7 +33,7 @@ export function statusOf(level: number, last: string | null): Status {
 }
 
 const STUDENT_SELECT = `
-  SELECT s.*, u.name AS uni_name, u.short AS uni_short,
+  SELECT s.*, u.name AS uni_name, u.short AS uni_short, u.city AS uni_city,
     (SELECT date FROM signals WHERE student_id = s.id ORDER BY date DESC, id DESC LIMIT 1) AS last_date,
     (SELECT title FROM signals WHERE student_id = s.id ORDER BY date DESC, id DESC LIMIT 1) AS last_title,
     (SELECT COUNT(*) FROM signals WHERE student_id = s.id) AS signal_count
@@ -102,4 +103,12 @@ export function getUniTasks(): UniTask[] {
 
 export function getScholarships(): Scholarship[] {
   return db().prepare("SELECT * FROM scholarships").all() as Scholarship[];
+}
+
+export function getPlaces(): Place[] {
+  return db().prepare("SELECT * FROM places ORDER BY name COLLATE NOCASE").all() as Place[];
+}
+
+export function getAllSignals(): Signal[] {
+  return db().prepare("SELECT * FROM signals").all() as Signal[];
 }

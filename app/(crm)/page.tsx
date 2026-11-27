@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { addTodo, deleteTodo, toggleTodo } from "./actions";
+import { addTodo, deleteTodo, toggleTodo } from "@/app/actions";
 import { EVENT_TYPES, LEVELS } from "@/lib/constants";
 import { getEvents, getFeed, getStudents, getTodos } from "@/lib/data";
 import { ago, dayMonth, daysSince, longToday, shortDue, today } from "@/lib/format";

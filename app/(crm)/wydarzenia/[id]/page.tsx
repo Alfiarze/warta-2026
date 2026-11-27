@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { addGuest, deleteEvent, deleteGuest, inviteFromIndex, remindGuest, setGuestStatus, togglePresent } from "../../actions";
-import { EVENT_TYPES, PLACES, levelName } from "@/lib/constants";
-import { getEvent, getGuests, getStudents } from "@/lib/data";
+import { addGuest, deleteEvent, deleteGuest, inviteFromIndex, remindGuest, setGuestStatus, togglePresent } from "@/app/actions";
+import { EVENT_TYPES, levelName } from "@/lib/constants";
+import { getEvent, getGuests, getPlaces, getStudents } from "@/lib/data";
+import { PLANT, distanceKm } from "@/lib/places";
+import { signupLink } from "@/lib/signup";
 import { dayMonth, longDate } from "@/lib/format";
 import { ConfirmButton, Submit } from "@/components/ui";
 
@@ -18,6 +20,11 @@ export default async function Wydarzenie({ params, searchParams }: { params: Pro
   const guests = getGuests(e.id);
   const students = getStudents();
   const t = EVENT_TYPES[e.type];
+  const places = getPlaces();
+  const here = places.find((p) => p.name === e.place);
+  const plant = places.find((p) => p.name === PLANT);
+  const dist = e.place === PLANT ? "Cementownia Warta" : here && plant ? `${distanceKm(here, plant)} km od zakładu` : "";
+  const signup = await signupLink(e.id);
   const dm = dayMonth(e.date);
   const by = (s: string) => guests.filter((g) => g.status === s);
   const present = guests.filter((g) => g.present).length;
@@ -47,7 +54,7 @@ export default async function Wydarzenie({ params, searchParams }: { params: Pro
           <span className="chip" style={{ alignSelf: "flex-start", background: t.tint, color: t.ink }}>{t.label}</span>
           <h1 className="h1" style={{ fontSize: 30 }}>{e.title}</h1>
           <span style={{ color: "var(--ink-2)" }}>
-            {longDate(e.date)}{e.time ? `, ${e.time}` : ""} · {e.place}, {PLACES[e.place]?.dist}
+            {longDate(e.date)}{e.time ? `, ${e.time}` : ""} · {[e.place, dist].filter(Boolean).join(", ")}
           </span>
         </div>
         <div className="actions">
@@ -165,6 +172,14 @@ export default async function Wydarzenie({ params, searchParams }: { params: Pro
         </section>
 
         <aside className="col-side">
+          <section className="card pad stack" aria-label="Zapis przez kod QR">
+            <h2 className="h2">Zapis przez kod QR</h2>
+            <span className="small" style={{ color: "var(--ink-2)", lineHeight: 1.5 }}>
+              Pokaż kod na stoisku lub wydrukuj na ulotce. Student wypełnia krótki formularz na telefonie i od razu trafia do Indeksu i na listę gości.
+            </span>
+            <div style={{ width: 180, alignSelf: "center" }} dangerouslySetInnerHTML={{ __html: signup.svg }} />
+            <a href={signup.url} target="_blank" className="small" style={{ wordBreak: "break-all" }}>{signup.url}</a>
+          </section>
           {e.agenda && (
             <section className="card pad" aria-label="Program dnia">
               <h2 className="h2" style={{ marginBottom: 8 }}>Program dnia</h2>

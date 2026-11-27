@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
 import { addDays, today } from "./format";
+import { PLACES_SEED } from "./places";
 
 const DB_PATH = process.env.WARTA_DB ?? path.join(process.cwd(), "data", "warta.db");
 
@@ -115,9 +116,49 @@ export function db(): Database.Database {
   d.pragma("foreign_keys = ON");
   d.exec(SCHEMA);
   const { n } = d.prepare("SELECT COUNT(*) AS n FROM universities").get() as { n: number };
+  migrate(d);
   if (n === 0) seed(d);
+  backfill(d);
   g.__wartaDb = d;
   return d;
+}
+
+function addColumn(d: Database.Database, table: string, col: string, type: string) {
+  const cols = d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === col)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+}
+
+/** Zmiany schematu dla istniejących baz: miejsca z całej Polski. */
+function migrate(d: Database.Database) {
+  d.exec("CREATE TABLE IF NOT EXISTS places (name TEXT PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL)");
+  addColumn(d, "universities", "city", "TEXT");
+  addColumn(d, "signals", "place", "TEXT");
+  const ins = d.prepare("INSERT OR IGNORE INTO places (name, lat, lon) VALUES (?, ?, ?)");
+  d.transaction(() => {
+    for (const [name, lat, lon] of PLACES_SEED) ins.run(name, lat, lon);
+  })();
+}
+
+/** Uzupełnia brakujące miasta uczelni i miejsca sygnałów. Idempotentne. */
+function backfill(d: Database.Database) {
+  const city = d.prepare("UPDATE universities SET city = ? WHERE id = ? AND city IS NULL");
+  city.run("Łódź", "pl");
+  city.run("Kraków", "agh");
+  city.run("Częstochowa", "pcz");
+  const uni = d.prepare("INSERT OR IGNORE INTO universities (id, name, short, fields, status, active, contact, city) VALUES (?, ?, ?, ?, 'Do nawiązania', 0, '', ?)");
+  uni.run("pwr", "Politechnika Wrocławska", "PWr", "Inżynieria materiałowa, Automatyka i robotyka, Górnictwo", "Wrocław");
+  uni.run("psl", "Politechnika Śląska", "PŚ", "Technologia chemiczna, Automatyka, Górnictwo i geologia", "Gliwice");
+  uni.run("psk", "Politechnika Świętokrzyska", "PŚk", "Budownictwo, Inżynieria materiałowa, Mechatronika", "Kielce");
+  uni.run("po", "Politechnika Opolska", "PO", "Mechanika i budowa maszyn, Automatyka, Energetyka", "Opole");
+  uni.run("pw", "Politechnika Warszawska", "PW", "Inżynieria chemiczna i procesowa, Automatyka i robotyka", "Warszawa");
+  d.exec(`
+    UPDATE signals SET place = CASE
+      WHEN type IN ('wizyta', 'praktyka', 'ocena') THEN 'Trębaczew'
+      WHEN type IN ('targi', 'projekt', 'temat') THEN (SELECT u.city FROM students s JOIN universities u ON u.id = s.uni_id WHERE s.id = signals.student_id)
+      ELSE NULL END
+    WHERE place IS NULL;
+    UPDATE signals SET place = (SELECT NULLIF(home, '') FROM students WHERE id = signals.student_id) WHERE place IS NULL;
+  `);
 }
 
 /** Dane przykładowe z projektu „Indeks Warty”, daty liczone względem dnia utworzenia bazy. */

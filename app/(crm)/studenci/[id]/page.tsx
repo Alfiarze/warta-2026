@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import {
   addNote, completeNextStep, deleteNote, deleteSignal, deleteStudent, remindLater, setLevel, updateNextStep, updateStudent,
-} from "../../actions";
+} from "@/app/actions";
 import { LEVELS, SCHOLAR_STAGES, levelName } from "@/lib/constants";
 import { getNotes, getScholarships, getSignals, getStudent, getUniTasks, getUnis } from "@/lib/data";
 import { ago, initials, longDate } from "@/lib/format";
@@ -103,7 +103,7 @@ export default async function Profil({ params, searchParams }: { params: Promise
                   <div className="body">
                     <span className="title">{e.title}</span>
                     {e.note && <span className="note">{e.note}</span>}
-                    {e.author && <span className="xs muted">Zapisał(a): {e.author}</span>}
+                    {(e.author || e.place) && <span className="xs muted">{[e.place, e.author && `zapisał(a): ${e.author}`].filter(Boolean).join(" · ")}</span>}
                   </div>
                   <span className="small muted" style={{ whiteSpace: "nowrap" }}>{ago(e.date)}</span>
                   <form action={deleteSignal} className="inline">

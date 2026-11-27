@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { addStudent } from "../actions";
+import { addStudent } from "@/app/actions";
 import { levelName } from "@/lib/constants";
 import { getSignals, getStudents, getUnis, type Status } from "@/lib/data";
 import { ago, initials } from "@/lib/format";

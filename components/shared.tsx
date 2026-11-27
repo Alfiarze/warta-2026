@@ -59,11 +59,11 @@ export function StudentFields({ unis, s }: { unis: Uni[]; s?: Partial<StudentRow
       </label>
       <label>
         Miejscowość rodzinna
-        <input type="text" name="home" defaultValue={s?.home} />
+        <input type="text" name="home" list="miejsca" autoComplete="off" defaultValue={s?.home} />
       </label>
       <label>
         Odległość od zakładu (km)
-        <input type="number" name="km" min={0} defaultValue={s?.km ?? ""} />
+        <input type="number" name="km" min={0} placeholder="policzy się sama z miejscowości" defaultValue={s?.km ?? ""} />
       </label>
       <label>
         Opiekun w zakładzie
@@ -112,9 +112,13 @@ export function NewStudentFields() {
           ))}
         </select>
       </label>
-      <label className="wide">
+      <label>
+        Gdzie był sygnał
+        <input type="text" name="signal_place" list="miejsca" autoComplete="off" placeholder="np. Wrocław (domyślnie miasto uczelni)" />
+      </label>
+      <label>
         Notatka do sygnału
-        <input type="text" name="signal_note" placeholder="np. Targi PŁ, pytał o praktyki" />
+        <input type="text" name="signal_note" placeholder="np. Targi PWr, pytał o praktyki" />
       </label>
       <label className="wide">
         Następny krok
@@ -140,7 +144,11 @@ export function SignalForm({ studentId }: { studentId: number }) {
         Data
         <input type="date" name="date" defaultValue={today()} />
       </label>
-      <label className="wide">
+      <label>
+        Gdzie
+        <input type="text" name="place" list="miejsca" autoComplete="off" placeholder="domyślnie wg rodzaju" />
+      </label>
+      <label>
         Tytuł (opcjonalnie)
         <input type="text" name="title" placeholder="domyślnie wg rodzaju" />
       </label>

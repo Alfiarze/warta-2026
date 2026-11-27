@@ -31,21 +31,6 @@ export const EVENT_TYPES: Record<string, { label: string; color: string; on: str
   szkola: { label: "Szkoły średnie", color: "#04243E", on: "#ffffff", tint: "#E8EAED", ink: "#04243E" },
 };
 
-/** Miejsca na mapie poglądowej (współrzędne w układzie 640×720). */
-export const PLACES: Record<string, { x: number; y: number; dist: string }> = {
-  "Trębaczew": { x: 236, y: 308, dist: "Cementownia Warta" },
-  "Działoszyn": { x: 250, y: 322, dist: "6 km od zakładu" },
-  "Pajęczno": { x: 270, y: 350, dist: "14 km od zakładu" },
-  "Wieluń": { x: 144, y: 277, dist: "24 km od zakładu" },
-  "Radomsko": { x: 390, y: 328, dist: "42 km od zakładu" },
-  "Bełchatów": { x: 365, y: 226, dist: "45 km od zakładu" },
-  "Częstochowa": { x: 298, y: 416, dist: "40 km od zakładu" },
-  "Sieradz": { x: 188, y: 148, dist: "55 km od zakładu" },
-  "Łódź": { x: 393, y: 94, dist: "95 km od zakładu" },
-  "Katowice": { x: 270, y: 602, dist: "120 km od zakładu" },
-  "Kraków": { x: 527, y: 670, dist: "190 km od zakładu" },
-};
-
 export const UNI_TASK_STATUSES = ["Szkic", "Wysłane", "Zaplanowane", "W realizacji", "Ocenione"];
 
 export const SCHOLAR_STAGES = ["", "Rozmowa umówiona", "Projekt umowy", "Umowa podpisana"];

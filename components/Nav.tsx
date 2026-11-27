@@ -8,6 +8,7 @@ const ITEMS = [
   ["/studenci", "Studenci"],
   ["/sciezka", "Ścieżka"],
   ["/wydarzenia", "Sygnały i wydarzenia"],
+  ["/planowanie", "Planowanie wyjazdów"],
   ["/uczelnie", "Uczelnie i zadania"],
   ["/stypendia", "Stypendia"],
   ["/raporty", "Raporty"],
