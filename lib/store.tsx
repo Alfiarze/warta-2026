@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState } from "react";
-import { PEOPLE, POSITIONS, TASKS, type Person, type Task } from "./mock";
+import { EVENTS0, PEOPLE, POSITIONS, PRACTICES0, TASKS, type Guest, type Person, type Practice, type Proposal, type Step, type Task, type WEvent } from "./mock";
 
 /** Stan prototypu w pamięci przeglądarki: zmiany widać we wszystkich zakładkach do odświeżenia strony. */
 type Store = {
@@ -22,7 +22,18 @@ type Store = {
   say: (m: string) => void;
   profile: string | null;
   openProfile: (id: string | null) => void;
+  events: WEvent[];
+  addEvent: (e: Omit<WEvent, "id" | "guests">) => void;
+  setGuest: (eventId: string, person: string, status: Guest["status"]) => void;
+  togglePresent: (eventId: string, person: string) => void;
+  practices: Practice[];
+  propose: (practiceId: string, p: Omit<Proposal, "status">) => void;
+  decide: (practiceId: string, person: string, status: Proposal["status"]) => void;
 };
+
+/** Co daje obecność na wydarzeniu: konkurs → krok „Projekt”, praktyki → „Praktyka”, reszta → wpis w historii. */
+const PRESENCE_STEP: Partial<Record<WEvent["type"], Step>> = { konkurs: "projekt", praktyki: "praktyka" };
+const ORDER: Step[] = ["pula", "projekt", "praktyka", "stypendium", "etat"];
 
 const Ctx = createContext<Store | null>(null);
 
@@ -35,6 +46,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [tasksOpen, showTasks] = useState<string | null | false>(false);
   const [toast, setToast] = useState<string | null>(null);
   const [profile, openProfile] = useState<string | null>(null);
+  const [events, setEvents] = useState<WEvent[]>(EVENTS0);
+  const [practices, setPractices] = useState<Practice[]>(PRACTICES0);
 
   const value = useMemo<Store>(() => ({
     people,
@@ -54,7 +67,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     say: (m) => { setToast(m); setTimeout(() => setToast((cur) => (cur === m ? null : cur)), 3200); },
     profile,
     openProfile,
-  }), [people, priority, tasks, done, later, tasksOpen, toast, profile]);
+    events,
+    addEvent: (e) => setEvents((es) => [...es, { ...e, id: `e${Date.now()}`, guests: [] }].sort((a, b) => a.date.localeCompare(b.date))),
+    setGuest: (eventId, person, status) => setEvents((es) => es.map((e) => {
+      if (e.id !== eventId) return e;
+      const has = e.guests.some((g) => g.person === person);
+      return { ...e, guests: has ? e.guests.map((g) => (g.person === person ? { ...g, status } : g)) : [...e.guests, { person, status }] };
+    })),
+    togglePresent: (eventId, person) => {
+      const ev = events.find((e) => e.id === eventId);
+      const g = ev?.guests.find((x) => x.person === person);
+      if (!ev || !g) return;
+      setEvents((es) => es.map((e) => (e.id !== eventId ? e : { ...e, guests: e.guests.map((x) => (x.person === person ? { ...x, present: !x.present, status: "going" } : x)) })));
+      if (!g.present) {
+        const step = PRESENCE_STEP[ev.type];
+        setPeople((ps) => ps.map((p) => {
+          if (p.id !== person) return p;
+          const up = step && ORDER.indexOf(step) > ORDER.indexOf(p.step) ? step : p.step;
+          return { ...p, step: up, last: `Obecność: ${ev.title}`, lastWhen: "dziś", history: [["dziś", `Obecność: ${ev.title}`], ...p.history] };
+        }));
+      }
+    },
+    practices,
+    propose: (id, p) => setPractices((ps) => ps.map((x) => (x.id !== id || x.proposals.some((q) => q.person === p.person) ? x : { ...x, proposals: [...x.proposals, { ...p, status: "proposed" }] }))),
+    decide: (id, person, status) => {
+      const pr = practices.find((x) => x.id === id);
+      setPractices((ps) => ps.map((x) => (x.id !== id ? x : { ...x, proposals: x.proposals.map((q) => (q.person === person ? { ...q, status } : q)) })));
+      if (status === "confirmed" && pr) {
+        setPeople((ps) => ps.map((p) => (p.id !== person ? p : { ...p, last: `Przyjęty na praktykę: ${pr.title}`, lastWhen: "dziś", history: [["dziś", `Przyjęty na płatną praktykę 2027: ${pr.title}`], ...p.history] })));
+      }
+    },
+  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

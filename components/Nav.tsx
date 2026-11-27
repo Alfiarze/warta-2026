@@ -2,19 +2,20 @@
 
 import { A, useRoute } from "@/lib/router";
 import { useStore } from "@/lib/store";
-import { IconCoins, IconGrid, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
+import { IconCoins, IconGrid, IconMap, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
 
 const MAIN = [
   ["/", "Plan sukcesji", IconGrid],
   ["/kandydaci", "Kandydaci", IconUsers],
-  ["/program", "Program i koszty", IconCoins],
+  ["/wydarzenia", "Wydarzenia i wyjazdy", IconMap],
+  ["/program", "Praktyki i koszty", IconCoins],
 ] as const;
 
 const EXTERNAL = [
   ["/zapis", "Zapis kodem QR", IconQr],
   ["/student", "Student", IconPhone],
   ["/ocena", "Opiekun praktyki", IconStar],
-  ["/uczelnia", "Prowadzący na uczelni", IconSchool],
+  ["/uczelnia", "Opiekun na uczelni", IconSchool],
 ] as const;
 
 export default function Nav() {

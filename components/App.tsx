@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Nav from "./Nav";
+import Events from "./Events";
 import People from "./People";
 import PhoneStage from "./PhoneStage";
 import Program from "./Program";
@@ -15,7 +16,7 @@ import Zapis from "./phone/Zapis";
 import { A, Router, useRoute } from "@/lib/router";
 import { StoreProvider, useStore } from "@/lib/store";
 
-const PANEL: Record<string, () => React.ReactElement> = { "/": SuccessionPlan, "/kandydaci": People, "/program": Program };
+const PANEL: Record<string, () => React.ReactElement> = { "/": SuccessionPlan, "/kandydaci": People, "/wydarzenia": Events, "/program": Program };
 const PHONE: Record<string, () => React.ReactElement> = { "/zapis": Zapis, "/student": Student, "/ocena": Ocena, "/uczelnia": Uczelnia };
 
 function Overlays() {
@@ -37,10 +38,15 @@ function Overlays() {
   );
 }
 
+function PhoneToast() {
+  const { toast } = useStore();
+  return toast ? <div className="toast" role="status">{toast}</div> : null;
+}
+
 function View() {
   const { path } = useRoute();
   const Phone = PHONE[path];
-  if (Phone) return <PhoneStage><Phone key={path} /></PhoneStage>;
+  if (Phone) return <><PhoneStage><Phone key={path} /></PhoneStage><PhoneToast /></>;
   const Page = PANEL[path] ?? SuccessionPlan;
   return (
     <div className="shell">

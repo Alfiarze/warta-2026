@@ -172,12 +172,17 @@ export const SEASON_NOW = 2027; // najbliższe lato praktyk
 /* ---------- Miejsca: współrzędne do mapy „Gdzie szukać” ---------- */
 
 export const PLANT = { name: "Trębaczew", lat: 51.03, lon: 18.88 };
-export const CITIES: Record<string, { lat: number; lon: number }> = {
-  "Trębaczew": { lat: 51.03, lon: 18.88 }, "Działoszyn": { lat: 51.12, lon: 18.86 }, "Pajęczno": { lat: 51.14, lon: 19.0 },
-  "Wieluń": { lat: 51.22, lon: 18.57 }, "Sieradz": { lat: 51.6, lon: 18.73 }, "Radomsko": { lat: 51.07, lon: 19.45 },
-  "Bełchatów": { lat: 51.37, lon: 19.36 }, "Częstochowa": { lat: 50.81, lon: 19.12 }, "Łódź": { lat: 51.76, lon: 19.46 },
-  "Kraków": { lat: 50.06, lon: 19.94 }, "Katowice": { lat: 50.26, lon: 19.02 },
-};
+/** Miasta na mapie (z wersji Janusza): region, miasta akademickie i reszta Polski. */
+const CITY_LIST: [string, number, number][] = [
+  ["Trębaczew", 51.03, 18.88], ["Działoszyn", 51.12, 18.86], ["Pajęczno", 51.14, 19.0], ["Wieluń", 51.22, 18.57],
+  ["Radomsko", 51.07, 19.45], ["Bełchatów", 51.37, 19.36], ["Częstochowa", 50.81, 19.12], ["Sieradz", 51.6, 18.73],
+  ["Zduńska Wola", 51.6, 18.94], ["Wieruszów", 51.29, 18.15], ["Kluczbork", 50.97, 18.22], ["Lubliniec", 50.67, 18.68],
+  ["Piotrków Trybunalski", 51.41, 19.7], ["Łódź", 51.76, 19.46], ["Kraków", 50.06, 19.94], ["Katowice", 50.26, 19.02],
+  ["Gliwice", 50.29, 18.67], ["Opole", 50.67, 17.93], ["Wrocław", 51.11, 17.03], ["Kalisz", 51.76, 18.09],
+  ["Poznań", 52.41, 16.93], ["Warszawa", 52.23, 21.01], ["Kielce", 50.87, 20.63], ["Rzeszów", 50.04, 22.0],
+  ["Lublin", 51.25, 22.57], ["Gdańsk", 54.35, 18.65], ["Bydgoszcz", 53.12, 18.01], ["Szczecin", 53.43, 14.55], ["Białystok", 53.13, 23.16],
+];
+export const CITIES: Record<string, { lat: number; lon: number }> = Object.fromEntries(CITY_LIST.map(([n, lat, lon]) => [n, { lat, lon }]));
 export const UNIS: Record<string, { name: string; city: string; lead: string; contest: string; when: string; status: string }> = {
   "PŁ": { name: "Politechnika Łódzka", city: "Łódź", lead: "dr inż. Marta Lis", contest: "Sterowanie młynem cementu", when: "zima 2026/27", status: "Konkurs trwa" },
   "AGH": { name: "AGH w Krakowie", city: "Kraków", lead: "dr hab. inż. Piotr Sowa", contest: "Dodatki mineralne do klinkieru", when: "lato 2027", status: "Umowa podpisana" },
@@ -283,12 +288,83 @@ export const CONTEST = {
 export const HIRES_PER_YEAR = 4 * 0.75 + 6 * 0.08; // 3,48 (to samo założenie co w symulatorze)
 export const COST_PER_HIRE = COST_TOTAL / HIRES_PER_YEAR;
 
-/** Najbliższe okazje do spotkania (zamiast osobnego modułu wydarzeń). */
-export const EVENTS: { id: string; when: string; city: string; title: string; season: "rok" | "dom"; for: string }[] = [
-  { id: "e1", when: "19 gru", city: "Łódź", title: "Autokar do domu na święta: Łódź → Wieluń → Działoszyn", season: "dom", for: "studenci PŁ z regionu" },
-  { id: "e2", when: "23 gru", city: "Wieluń", title: "Święta w domu: spotkanie studentów z okolicy", season: "dom", for: "wszyscy do 50 km" },
-  { id: "e3", when: "15 sty", city: "Wieluń", title: "Lekcja w centralnej sterowni dla klas mat-fiz", season: "dom", for: "maturzyści" },
-  { id: "e4", when: "4 mar", city: "Łódź", title: "Start konkursu projektowego PŁ", season: "rok", for: "Automatyka, ZIP, Elektrotechnika" },
-  { id: "e5", when: "12 mar", city: "Częstochowa", title: "Targi PCz i prelekcja o przenośnikach", season: "rok", for: "Mechanika, Mechatronika, Energetyka" },
-  { id: "e6", when: "8 kwi", city: "Kraków", title: "Prelekcja na AGH: jak działa piec cementowy", season: "rok", for: "Inżynieria materiałowa, Górnictwo" },
+/* ---------- Wydarzenia (moduł z pierwszej wersji, uproszczony) ---------- */
+
+export const TODAY = "2026-11-27";
+
+export type EventType = "zaklad" | "uczelnia" | "konkurs" | "region" | "szkola" | "autokar" | "praktyki";
+export const EVENT_TYPES: Record<EventType, { label: string; color: string; ink: string; season: "rok" | "dom"; effect: string }> = {
+  zaklad: { label: "Dzień otwarty", color: "#82c63f", ink: "#0e1a26", season: "dom", effect: "obecność: zna zakład" },
+  uczelnia: { label: "Na uczelni", color: "#1d4f8f", ink: "#fff", season: "rok", effect: "zapis kodem QR: kontakt" },
+  konkurs: { label: "Konkurs projektowy", color: "#0b3556", ink: "#fff", season: "rok", effect: "wskazanie: krok „Projekt”" },
+  region: { label: "W regionie", color: "#c2410c", ink: "#fff", season: "dom", effect: "obecność: kontakt odświeżony" },
+  szkola: { label: "Szkoła średnia", color: "#5b8fd4", ink: "#0e1a26", season: "dom", effect: "zapis kodem QR: kontakt" },
+  autokar: { label: "Autokar do domu", color: "#8a5a00", ink: "#fff", season: "dom", effect: "przejazd: kontakt odświeżony" },
+  praktyki: { label: "Płatne praktyki", color: "#3f7a12", ink: "#fff", season: "dom", effect: "ukończenie: krok „Praktyka”" },
+};
+
+export type Guest = { person: string; status: "going" | "waiting" | "declined"; present?: boolean };
+export type WEvent = { id: string; date: string; city: string; type: EventType; title: string; capacity?: number; gains: string[]; guests: Guest[]; attended?: number };
+
+export const EVENTS0: WEvent[] = [
+  { id: "p1", date: "2025-12-23", city: "Wieluń", type: "region", title: "Święta w domu 2025", attended: 18, gains: [], guests: [] },
+  { id: "p2", date: "2026-05-14", city: "Kraków", type: "uczelnia", title: "Targi pracy AGH", attended: 9, gains: [], guests: [] },
+  { id: "p3", date: "2026-06-13", city: "Trębaczew", type: "zaklad", title: "Dzień otwarty 2026", attended: 20, gains: [], guests: [] },
+  { id: "p4", date: "2026-09-24", city: "Częstochowa", type: "uczelnia", title: "Targi PCz", attended: 11, gains: [], guests: [] },
+  { id: "p5", date: "2026-10-08", city: "Łódź", type: "uczelnia", title: "Targi pracy PŁ", attended: 14, gains: [], guests: [] },
+  { id: "p6", date: "2026-10-22", city: "Wieluń", type: "szkola", title: "Lekcja w centralnej sterowni (klasy mat-fiz)", attended: 24, gains: [], guests: [] },
+  { id: "e1", date: "2026-12-19", city: "Łódź", type: "autokar", title: "Autokar do domu: Łódź → Wieluń → Działoszyn", capacity: 45,
+    gains: ["Bezpłatny przejazd na święta", "Krótki przystanek w zakładzie"],
+    guests: [{ person: "kacper", status: "going" }, { person: "hania", status: "going" }, { person: "oskar", status: "going" }, { person: "julka", status: "waiting" }] },
+  { id: "e2", date: "2026-12-23", city: "Wieluń", type: "region", title: "Święta w domu: spotkanie studentów z okolicy", capacity: 40,
+    gains: ["Pizza i turniej", "Inżynierowie 25–30 lat, którzy wrócili", "Rozmowa o praktykach 2027"],
+    guests: [{ person: "kacper", status: "going" }, { person: "igor", status: "going" }, { person: "hania", status: "going" }, { person: "julka", status: "going" },
+      { person: "marek", status: "going" }, { person: "michal", status: "waiting" }, { person: "tomek", status: "waiting" }, { person: "piotr", status: "waiting" }] },
+  { id: "e3", date: "2027-01-15", city: "Sieradz", type: "szkola", title: "Lekcja w centralnej sterowni: liceum w Sieradzu", capacity: 30,
+    gains: ["Zajęcia przy prawdziwym sterowniku", "Jakie kierunki prowadzą do pracy w Warcie"], guests: [] },
+  { id: "e4", date: "2027-03-04", city: "Łódź", type: "konkurs", title: "Start konkursu projektowego PŁ: sterowanie młynem", capacity: 30,
+    gains: ["Dane z czujników młyna", "Nagrody 3 000 / 2 000 / 1 000 zł", "Najlepsi: płatna praktyka"],
+    guests: [{ person: "kacper", status: "going" }, { person: "zuzanna", status: "going" }, { person: "oskar", status: "waiting" }, { person: "hania", status: "waiting" }] },
+  { id: "e5", date: "2027-03-12", city: "Częstochowa", type: "uczelnia", title: "Targi PCz i prelekcja o przenośnikach", capacity: 60,
+    gains: ["Rozmowa z inżynierami UR", "Zapis kodem QR"], guests: [{ person: "ola", status: "going" }, { person: "adam", status: "waiting" }, { person: "lena", status: "waiting" }] },
+  { id: "e6", date: "2027-04-08", city: "Kraków", type: "uczelnia", title: "Prelekcja na AGH: jak działa piec cementowy", capacity: 80,
+    gains: ["Wykład technologa pieca", "Zapis na konkurs AGH"], guests: [{ person: "piotr", status: "waiting" }, { person: "ewa", status: "waiting" }, { person: "jakub", status: "declined" }] },
+  { id: "e7", date: "2027-06-12", city: "Trębaczew", type: "zaklad", title: "Dzień otwarty: zobacz piec od środka", capacity: 40,
+    gains: ["Zwiedzanie pieca i centralnej sterowni", "Autokar z Łodzi i Krakowa", "Rozmowy o praktykach"], guests: [{ person: "natalia", status: "waiting" }, { person: "szymon", status: "waiting" }] },
+  { id: "e8", date: "2027-07-01", city: "Trębaczew", type: "praktyki", title: "Płatne praktyki wakacyjne 2027", capacity: 10,
+    gains: ["5 200 zł brutto/mies.", "Nocleg dla przyjezdnych", "Mistrz i młody opiekun"], guests: [{ person: "michal", status: "going" }, { person: "dawid", status: "going" }] },
+];
+
+/** Najbliższe okazje (dla okienka „Gdzie szukać”). */
+export const EVENTS = EVENTS0.filter((e) => e.date >= TODAY).map((e) => ({
+  id: e.id, when: e.date, city: e.city, title: e.title, season: EVENT_TYPES[e.type].season, for: EVENT_TYPES[e.type].label,
+}));
+
+const MON = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+/** „19 gru”, z rokiem gdy inny niż bieżący. */
+export function shortDate(iso: string, withYear = false) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MON[m - 1]}${withYear || y !== 2026 ? ` ${y}` : ""}`;
+}
+export const MONTHS_NOM = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
+
+/* ---------- Program praktyk Warty: miejsca publikuje zakład, studentów proponuje uczelnia ---------- */
+
+export type Proposal = { person: string; uni: string; by: string; status: "proposed" | "confirmed" | "rejected"; note?: string };
+export type Practice = { id: string; pos: string; title: string; when: string; places: number; mentor: string; pay: number; lodging: boolean; proposals: Proposal[] };
+
+export const PRACTICES0: Practice[] = [
+  { id: "pr1", pos: "aur", title: "Automatyka UR: sterowniki i napędy młynów", when: "1.07–31.08.2027", places: 2, mentor: "Andrzej", pay: 5200, lodging: true,
+    proposals: [{ person: "kacper", uni: "PŁ", by: "dr inż. Marta Lis", status: "proposed", note: "1. miejsce w konkursie" }, { person: "ola", uni: "PCz", by: "dr inż. Ewa Mróz", status: "proposed" }] },
+  { id: "pr2", pos: "cs", title: "Centralna sterownia: prowadzenie pieca", when: "1.07–31.08.2027", places: 2, mentor: "Jan", pay: 5200, lodging: true,
+    proposals: [{ person: "hania", uni: "PŁ", by: "dr inż. Marta Lis", status: "proposed" }] },
+  { id: "pr3", pos: "eur", title: "Elektryka UR: rozdzielnie SN", when: "1.07–31.07.2027", places: 1, mentor: "Zbigniew", pay: 5200, lodging: true,
+    proposals: [{ person: "lena", uni: "PCz", by: "dr inż. Ewa Mróz", status: "proposed" }] },
+  { id: "pr4", pos: "mur", title: "Mechanika UR: przenośniki i młyny", when: "1.08–31.08.2027", places: 2, mentor: "Krzysztof", pay: 5200, lodging: true, proposals: [] },
+  { id: "pr5", pos: "lab", title: "Laboratorium kontroli jakości", when: "1.07–31.08.2027", places: 1, mentor: "Elżbieta", pay: 5200, lodging: false,
+    proposals: [{ person: "igor", uni: "AGH", by: "dr hab. inż. Piotr Sowa", status: "proposed" }] },
+  { id: "pr6", pos: "tp", title: "Technologia pieca: proces wypalania", when: "1.07–31.08.2027", places: 1, mentor: "Ryszard", pay: 5200, lodging: true,
+    proposals: [{ person: "zuzanna", uni: "PŁ", by: "dr inż. Marta Lis", status: "confirmed" }] },
+  { id: "pr7", pos: "prz", title: "Przemiał: planowanie i optymalizacja", when: "1.07–31.08.2027", places: 1, mentor: "do wskazania", pay: 5200, lodging: true,
+    proposals: [{ person: "michal", uni: "PŁ", by: "dr inż. Marta Lis", status: "confirmed" }] },
 ];

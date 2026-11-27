@@ -82,17 +82,24 @@ export default function People() {
   );
 }
 
-/** Według stanowisk: oś lat dla każdego stanowiska. ▼ zwalniane miejsce, kropka to osoba w roku dyplomu, ⏰ ostatni dzwonek. */
+/**
+ * Według stanowisk: w kolumnie roku widać miejsca, które się wtedy zwalniają (pomarańczowe: bez następcy, zielone: z następcą)
+ * i kandydatów, którzy w tym roku kończą studia. Kandydat zdąży na miejsce, jeśli kończy studia w tym samym roku albo wcześniej.
+ */
 function Lanes({ people, onPick }: { people: Person[]; onPick: (id: string) => void }) {
   const all = slots(people);
   return (
     <section className="card">
-      <div className="card-h">
-        <span className="sm muted">▼ zwalniane miejsce (zielone: ma następcę) · kropka: osoba w roku dyplomu, kolor to krok · ⏰ ostatni dzwonek na praktykę</span>
-        <div className="legend">{STEPS.map((s) => <span key={s.id}><i style={{ background: s.color }} />{s.short}</span>)}</div>
+      <div className="howto">
+        <b className="sm">Jak czytać</b>
+        <span className="sm"><span className="slotpill open">miejsce</span> w tym roku zwalnia się miejsce bez następcy</span>
+        <span className="sm"><span className="slotpill ok">miejsce</span> zwalnia się miejsce, następca już jest</span>
+        <span className="sm"><span className="dot demo" style={{ background: STEPS[1].color, color: onStep("projekt") }}>KN</span> kandydat kończy w tym roku studia i może zacząć pracę</span>
+        <span className="sm">⏰ najpóźniejsze lato na praktykę, żeby mistrz zdążył nauczyć następcę</span>
+        <span className="sm muted">Kandydat zdąży na miejsce, jeśli stoi w tej samej kolumnie albo na lewo od niego. Kolor kropki to krok w programie.</span>
       </div>
       <div className="lanes">
-        <div className="lane head-row"><span />{YEARS.map((y) => <b key={y} className="sm">{y}</b>)}</div>
+        <div className="lane head-row"><span className="xs muted" style={{ padding: "8px 22px" }}>Stanowisko</span>{YEARS.map((y) => <b key={y} className="sm">{y}</b>)}</div>
         {POSITIONS.map((pos) => {
           const ss = all.filter((s) => s.pos.id === pos.id);
           const openSorted = ss.filter((s) => !s.person).sort((a, b) => a.year - b.year);
@@ -101,12 +108,13 @@ function Lanes({ people, onPick }: { people: Person[]; onPick: (id: string) => v
           const bellY = nextOpen ? lastCall(nextOpen.year) : null;
           const ppl = [...people.filter((p) => p.slot?.startsWith(pos.id + "-")), ...benchFor(pos, people)];
           const bench = benchFor(pos, people).length;
-          const open = ss.filter((s) => !s.person).length;
+          const open = openSorted.length;
           return (
             <div key={pos.id} className="lane">
               <div className="lane-l">
                 <b className="sm">{pos.name}</b>
-                <span className="xs muted">{bench} kand. / {open} wolnych · {pos.fields.join(", ")}</span>
+                <span className="xs muted">wolne miejsca: {open} · kandydaci w drodze: {bench}</span>
+                {late > 0 && <span className="xs gapc">{late} {late === 1 ? "miejsce" : "miejsca"}: za późno na praktykę, rynek</span>}
               </div>
               {YEARS.map((y) => {
                 const here = ppl.filter((p) => Math.max(p.grad, YEARS[0]) === y);
@@ -114,13 +122,12 @@ function Lanes({ people, onPick }: { people: Person[]; onPick: (id: string) => v
                 return (
                   <div key={y} className="lane-c">
                     <div className="marks">
-                      {sy.map((s) => <span key={s.id} className={`tri${s.person ? " ok" : ""}`} title={s.person ? `Następca: ${s.person.name}` : "Luka"}>▼</span>)}
-                      {bellY === y && <span title="Ostatni dzwonek">⏰</span>}
-                      {late > 0 && y === YEARS[0] && <span className="late-bell" title={`${late} miejsc: na praktykę za późno, rekrutacja z rynku`}>{late}× rynek</span>}
+                      {sy.map((s) => <span key={s.id} className={`slotpill ${s.person ? "ok" : "open"}`} title={s.person ? `Następca: ${s.person.name}` : "Wolne miejsce bez następcy"}>miejsce</span>)}
+                      {bellY === y && <span title="Ostatnie lato na praktykę">⏰</span>}
                     </div>
                     <div className="dots">
                       {here.map((p) => (
-                        <button key={p.id} className={`dot${p.slot ? " assigned" : ""}`} onClick={() => onPick(p.id)} title={`${p.name} · ${stepOf(p.step).short} · ${p.home}, ${p.km} km`}
+                        <button key={p.id} className={`dot${p.slot ? " assigned" : ""}`} onClick={() => onPick(p.id)} title={`${p.name} · dyplom ${p.grad} · ${stepOf(p.step).short} · ${p.home}, ${p.km} km`}
                           style={{ background: stepOf(p.step).color, color: onStep(p.step), outline: p.km <= 50 ? undefined : "2px dashed var(--line)" }}>
                           {initials(p.name)}
                         </button>
@@ -133,7 +140,7 @@ function Lanes({ people, onPick }: { people: Person[]; onPick: (id: string) => v
           );
         })}
       </div>
-      <p className="xs muted" style={{ padding: "0 22px 16px", margin: 0 }}>Kropka z przerywaną obwódką: dom dalej niż 50 km. Obwódka ciągła: osoba już przypisana jako następca.</p>
+      <p className="xs muted" style={{ padding: "0 22px 16px", margin: 0 }}>Zielona obwódka: osoba już przypisana jako następca. Przerywana: dom dalej niż 50 km. Kandydaci z dyplomem przed 2027 są w kolumnie 2027.</p>
     </section>
   );
 }

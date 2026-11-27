@@ -25,7 +25,6 @@ export default function SuccessionPlan() {
   const all = useMemo(() => slots(people), [people]);
   const [dept, setDept] = useState("");
   const [sel, setSel] = useState<{ pos: string; year: number } | null>(null);
-  const [year, setYear] = useState<number | null>(null);
   const [where, setWhere] = useState<{ pos: Position; year: number } | null>(null);
   const [offered, setOffered] = useState<Set<string>>(new Set());
 
@@ -37,8 +36,17 @@ export default function SuccessionPlan() {
   const cell = (pos: string, y: number) => visible.filter((s) => s.pos.id === pos && s.year === y);
   const selPos = POSITIONS.find((p) => p.id === sel?.pos);
   const selSlots = sel ? cell(sel.pos, sel.year) : [];
-  const maxYear = Math.max(...YEARS.map((y) => visible.filter((s) => s.year === y).length), 1);
   const prio = selPos && priority.has(selPos.id);
+  // Bilans: następcy, kandydaci w drodze (nieprzypisani z pasującym kierunkiem) i ilu brakuje na wolne miejsca.
+  const balance = (pos: Position) => {
+    const ss = visible.filter((s) => s.pos.id === pos.id);
+    const filledN = ss.filter((s) => s.person).length;
+    const openN = ss.length - filledN;
+    const bench = benchFor(pos, people);
+    return { total: ss.length, filled: filledN, open: openN, bench, missing: Math.max(openN - bench.length, 0) };
+  };
+  const benchAll = [...new Map(positions.flatMap(({ p }) => benchFor(p, people)).map((x) => [x.id, x])).values()];
+  const missingAll = positions.reduce((a, { p }) => a + balance(p).missing, 0);
 
   const offer = (slot: Slot, pid: string) => {
     const p = people.find((x) => x.id === pid)!;
@@ -67,9 +75,9 @@ export default function SuccessionPlan() {
 
       <div className="stats">
         <div className="card stat"><span className="eyebrow">Zwalniane miejsca</span><b>{visible.length}</b><span className="sm muted">stanowiska inżynierskie do 2034</span></div>
-        <div className="card stat"><span className="eyebrow">Z następcą</span><b>{filled}</b><span className="sm muted">w programie, z mistrzem</span></div>
-        <div className="card stat gap"><span className="eyebrow">Luka</span><b>{visible.length - filled}</b><span className="sm muted">miejsc bez następcy</span></div>
-        <div className="card stat dark"><span className="eyebrow">Koszt jednego inżyniera</span><b>{tys(COST_PER_HIRE)}</b><span className="sm muted">z programu · nieudane wdrożenie: 150 tys. zł</span></div>
+        <div className="card stat ok"><span className="eyebrow">Następcy przypisani</span><b>{filled}</b><span className="sm muted">w programie, z mistrzem</span></div>
+        <div className="card stat info"><span className="eyebrow">Kandydaci w drodze</span><b>{benchAll.length}</b><span className="sm muted">{benchAll.filter((p) => p.km <= 50).length} z nich mieszka do 50 km</span></div>
+        <div className="card stat gap"><span className="eyebrow">Brakuje kandydatów</span><b>{missingAll}</b><span className="sm muted">wolnych miejsc bez nikogo w drodze</span></div>
       </div>
 
       <section className="card">
@@ -85,32 +93,13 @@ export default function SuccessionPlan() {
         <div className="plan">
           <table>
             <thead>
-              <tr className="axis">
-                <th><span className="eyebrow">Odejścia w roku</span><br /><span className="xs muted">klik podświetla rok</span></th>
-                {YEARS.map((y) => {
-                  const ys = visible.filter((s) => s.year === y);
-                  const cov = ys.filter((s) => s.person).length;
-                  return (
-                    <th key={y}>
-                      <button className={`ax${year === y ? " on" : ""}`} onClick={() => setYear(year === y ? null : y)} aria-label={`${y}: ${ys.length} miejsc, ${cov} z następcą`}>
-                        <span className="ax-bar" style={{ height: 54 }}>
-                          <i className="miss" style={{ height: `${((ys.length - cov) / maxYear) * 100}%` }} />
-                          {cov > 0 && <i className="cov" style={{ height: `${(cov / maxYear) * 100}%` }} />}
-                        </span>
-                        <span className="ax-n">{ys.length ? <><b>{ys.length - cov}</b> / {ys.length}</> : "–"}</span>
-                        <b>{y}</b>
-                        <span className="xs muted">{cohort(y)}</span>
-                      </button>
-                    </th>
-                  );
-                })}
+              <tr>
+                <th>Stanowisko i bilans</th>
+                {YEARS.map((y) => <th key={y}><b>{y}</b>{cohort(y)}</th>)}
               </tr>
             </thead>
             <tbody>
               {positions.map(({ p, bell: b }) => {
-                const bench = benchFor(p, people).length;
-                const open = visible.filter((s) => s.pos.id === p.id && !s.person).length;
-                const ratio = open ? bench / open : 9;
                 const tasks = openTasks.filter((t) => t.pos === p.id).length;
                 const star = priority.has(p.id);
                 return (
@@ -121,17 +110,30 @@ export default function SuccessionPlan() {
                           aria-pressed={star} title={star ? "Stanowisko priorytetowe" : "Oznacz jako priorytetowe"}>★</button>
                         <b>{p.name}</b>
                       </div>
-                      <div className="row" style={{ gap: 4, marginTop: 6 }}>
+                      <span className="pos-meta">{p.dept} · mistrz: {p.master ? `${p.master.name}, ${p.master.years} lat` : "brak"}</span>
+                      {(() => {
+                        const bl = balance(p);
+                        const parts = [{ n: bl.filled, c: "var(--lime)", t: "następcy" },
+                          ...STEPS.slice(0, 4).map((st) => ({ n: bl.bench.filter((x) => x.step === st.id).length, c: st.color, t: st.short })),
+                          { n: bl.missing, c: "var(--gap-line)", t: "brakuje" }].filter((x) => x.n > 0);
+                        const sum = parts.reduce((a, x) => a + x.n, 0) || 1;
+                        return (
+                          <div className="bal" title={`${bl.total} miejsc: ${bl.filled} następców, ${bl.bench.length} kandydatów w drodze, ${bl.missing} brakuje`}>
+                            <div className="bal-bar">{parts.map((x, i) => <i key={i} style={{ width: `${(x.n / sum) * 100}%`, background: x.c }} />)}</div>
+                            <span className="xs"><b>{bl.total}</b> miejsc · <b className="okc">{bl.filled}</b> następców · <b className="infoc">{bl.bench.length}</b> w drodze{bl.missing ? <> · <b className="gapc">{bl.missing}</b> brakuje</> : null}</span>
+                          </div>
+                        );
+                      })()}
+                      <div className="row" style={{ gap: 4, marginTop: 4 }}>
                         {b && b.tone !== "none" && <span className={`chip bell ${b.tone}`} title={`Na miejsce ${b.slotYear}: praktyka musi ruszyć latem ${b.year}`}>⏰ {b.tone === "now" ? `teraz: lato ${b.year}` : `lato ${b.year}`}</span>}
                         {b && b.late > 0 && <span className="chip gap" title="Na te miejsca praktyka już nie zdąży: rekrutacja z rynku albo skrócone wdrożenie">{b.late} za późno → rynek</span>}
-                        {open > 0 && <span className={`chip ${ratio < 1 ? "gap" : ratio <= 2 ? "warn" : "ok"}`} title="Kandydaci w programie / wolne miejsca">{bench} kand. / {open} miejsc</span>}
                         {tasks > 0 && <button className="chip info plainchip" onClick={() => showTasks(p.id)}>{tasks} {tasks === 1 ? "sprawa" : "sprawy"}</button>}
                       </div>
                     </td>
                     {YEARS.map((y) => {
                       const c = cell(p.id, y);
                       const on = sel?.pos === p.id && sel.year === y;
-                      const hl = year === y ? " hl" : "";
+                      const hl = "";
                       if (!c.length) return <td key={y} className={hl}><div className="cell empty" aria-hidden="true">{b && b.tone !== "none" && b.year === y && <span className="bell-dot">⏰</span>}</div></td>;
                       return (
                         <td key={y} className={hl}>
@@ -151,6 +153,15 @@ export default function SuccessionPlan() {
                 );
               })}
             </tbody>
+            <tfoot>
+              <tr>
+                <td>Luka w roku</td>
+                {YEARS.map((y) => {
+                  const ys = visible.filter((s) => s.year === y);
+                  return <td key={y}>{ys.length ? <><b>{ys.filter((s) => !s.person).length}</b> z {ys.length}</> : "–"}</td>;
+                })}
+              </tr>
+            </tfoot>
           </table>
         </div>
       </section>

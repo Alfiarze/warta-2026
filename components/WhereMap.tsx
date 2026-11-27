@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CITIES, EVENTS, PLANT, UNIS, cohort, fits, kmBetween, type Position } from "@/lib/mock";
+import { CITIES, EVENTS, PLANT, UNIS, cohort, fits, kmBetween, shortDate, type Position } from "@/lib/mock";
 import { useStore } from "@/lib/store";
 
 const X = (lon: number) => (lon - 18.2) * 69.6;
@@ -62,7 +62,7 @@ export default function WhereMap({ pos, year, onClose }: { pos: Position; year: 
               <rect x="-4" y="-4" width="156" height="242" rx="6" className="map-bg" />
               <circle cx={X(PLANT.lon)} cy={Y(PLANT.lat)} r="50" className="zone" />
               <text x={X(PLANT.lon) - 46} y={Y(PLANT.lat) + 58} className="zone-t">50 km od zakładu</text>
-              {Object.entries(CITIES).map(([name, c]) => {
+              {Object.entries(CITIES).filter(([, c]) => c.lon >= 18.2 && c.lon <= 20.3 && c.lat >= 49.9 && c.lat <= 52.0).map(([name, c]) => {
                 const n = counts.get(name)?.length ?? 0;
                 return (
                   <g key={name}>
@@ -93,7 +93,7 @@ export default function WhereMap({ pos, year, onClose }: { pos: Position; year: 
             )}
             <span className="eyebrow" style={{ marginTop: 6 }}>Najbliższe okazje</span>
             {EVENTS.filter((e) => e.season === season).map((e) => (
-              <div key={e.id} className="ev"><span className="ev-d">{e.when}</span><span><b className="sm">{e.title}</b><br /><span className="xs muted">{e.city} · {e.for}</span></span></div>
+              <div key={e.id} className="ev"><span className="ev-d">{shortDate(e.when)}</span><span><b className="sm">{e.title}</b><br /><span className="xs muted">{e.city} · {e.for}</span></span></div>
             ))}
           </div>
         </div>

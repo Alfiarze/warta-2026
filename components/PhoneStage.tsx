@@ -8,7 +8,7 @@ const VIEWS = [
   ["/zapis", "Zapis kodem QR", "Student skanuje kod na Święta w domu albo w konkursie. 20 sekund, tylko pełnoletni."],
   ["/student", "Student: moje oferty", "Droga do etatu z datami, oferty ze stawką, przyszłe stanowisko i mistrz. Bez numerów etapów i bez wyników."],
   ["/ocena", "Opiekun praktyki", "Link z SMS-a. Trzy pytania, w tym „Zatrudniłbyś?”. 10 sekund."],
-  ["/uczelnia", "Prowadzący na uczelni", "Pierwszy odsiew robi uczelnia: prowadzący wskazuje najlepszych z konkursu projektowego."],
+  ["/uczelnia", "Opiekun na uczelni", "Pierwszy odsiew robi uczelnia: opiekun widzi wolne miejsca praktyk Warty, proponuje swoich studentów i wskazuje najlepszych z konkursu."],
 ] as const;
 
 export default function PhoneStage({ children }: { children: React.ReactNode }) {

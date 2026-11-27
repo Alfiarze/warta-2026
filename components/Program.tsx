@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BAD_HIRE, COSTS, COST_TOTAL, KPI, PILOT, POSITIONS, slots } from "@/lib/mock";
 import { useStore } from "@/lib/store";
+import Practices from "./Practices";
 import { tys, zl } from "./ui";
 
 const GAP = slots().filter((s) => !s.person && s.year >= 2029).length;
@@ -37,11 +38,13 @@ export default function Program() {
     <>
       <div className="head">
         <div>
-          <span className="eyebrow">Program i koszty</span>
+          <span className="eyebrow">Program praktyk i koszty</span>
           <h1 className="title">Pilot od stycznia 2027, z obecnym zespołem kadr</h1>
           <p className="lead">Trzy kroki: konkurs projektowy na uczelni, płatna praktyka wakacyjna, stypendium z umową. Do tego Święta w domu. Szkoły dopiero w drugim roku.</p>
         </div>
       </div>
+
+      <Practices />
 
       <section className="card">
         <div className="card-h"><h2 className="h2">Pierwszy rok</h2><span className="sm muted">0,5 etatu w kadrach w sezonie, 2–3 h tygodniowo poza nim</span></div>
