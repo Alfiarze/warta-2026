@@ -388,3 +388,8 @@ export function rankFor(slot: Slot, people: Person[]): Person[] {
     .filter((p) => !p.slot && p.grad <= slot.year && fits(p, slot.pos))
     .sort((a, b) => LEVEL[b.step] * 10 + (b.hire ? 5 : 0) - b.km / 20 - (LEVEL[a.step] * 10 + (a.hire ? 5 : 0) - a.km / 20));
 }
+
+/** Krótkie nazwy stanowisk do plakietek. */
+export const POS_SHORT: Record<string, string> = {
+  cs: "Operator sterowni", aur: "Automatyk UR", eur: "Elektryk UR", mur: "Mechanik UR", tp: "Technolog pieca", lab: "Spec. jakości", prz: "Inż. przemiału", kam: "Górnik",
+};

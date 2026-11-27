@@ -617,3 +617,59 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .yv-grid .step-l { font-size: 12px; }
 .yv-grid .step-n { width: 18px; height: 18px; font-size: 10px; }
 .head .row { min-width: 0; max-width: 100%; }
+
+/* ---------- dopasowanie: kolejno, z wjazdem w miejsce ---------- */
+.mslot { position: relative; height: 64px; }
+.mslot-ph { position: absolute; inset: 0; border: 1.5px dashed var(--line); border-radius: 12px; display: grid; place-items: center; font-size: 12px; color: var(--ink-3); animation: phout .3s both; }
+.mslot-in { position: relative; animation: slidein .65s cubic-bezier(.2, .8, .2, 1) both; }
+.mslot-in .ptile.pop { animation: pop 1s both; animation-delay: inherit; }
+@keyframes slidein { 0% { opacity: 0; transform: translateX(60px) scale(.97); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes phout { to { opacity: 0; } }
+.yv-arrow { animation: fadein .4s both; }
+@media (prefers-reduced-motion: reduce) { .mslot-in, .mslot-ph { animation: none; } .mslot-ph { display: none; } }
+
+/* ---------- zakładki widoku planu ---------- */
+.viewtabs { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; border-bottom: 1px solid var(--line); margin-bottom: -12px; }
+.viewtabs-l { display: flex; gap: 4px; }
+.viewtabs-l button { display: flex; gap: 10px; align-items: center; padding: 12px 18px; border: 1px solid transparent; border-bottom: 0; border-radius: 14px 14px 0 0; background: none; cursor: pointer; font: inherit; color: var(--ink-2); text-align: left; margin-bottom: -1px; }
+.viewtabs-l button svg { width: 22px; height: 22px; flex: none; }
+.viewtabs-l button span { display: flex; flex-direction: column; }
+.viewtabs-l button b { font-size: 15px; }
+.viewtabs-l button small { font-size: 12px; color: var(--ink-3); }
+.viewtabs-l button:hover { color: var(--ink); }
+.viewtabs-l button.on { background: var(--surface); border-color: var(--line); color: var(--ink); box-shadow: 0 -2px 0 var(--navy) inset, 0 -1px 0 var(--surface); }
+.viewtabs .seg { margin-bottom: 10px; }
+
+/* ---------- szuflada miejsca ---------- */
+.slotsum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.slotsum div { background: var(--sunken); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.slotsum b { font-size: 24px; letter-spacing: -.02em; }
+.slotsum span { font-size: 12px; color: var(--ink-3); }
+.ptile.best { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime); }
+.btn.soft { background: var(--info-bg); color: var(--blue); }
+.btn.soft:hover { background: #dfe9f6; }
+.fits { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 320px; }
+.chip.pos { background: var(--info-bg); color: var(--blue); font-weight: 600; }
+
+/* ---------- karty programu ---------- */
+.pcardx { overflow: hidden; }
+.pcardx-h { display: flex; gap: 20px; align-items: flex-start; padding: 18px 22px; border-bottom: 1px solid var(--line-2); }
+.pmeta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 0; }
+.pmeta div { display: flex; flex-direction: column; }
+.pmeta dt { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.pmeta dd { margin: 0; font-size: 13.5px; font-weight: 600; }
+.capbox { flex: none; width: 150px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
+.capbox b { font-size: 22px; letter-spacing: -.02em; }
+.capbox b span { font-size: 13px; color: var(--ink-3); font-weight: 600; }
+.capbar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.capbar i { display: block; height: 100%; background: var(--lime); }
+.pcardx-b { display: flex; flex-direction: column; gap: 0; }
+.ppart { padding: 14px 22px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ppart + .ppart { border-top: 1px solid var(--line-2); }
+.ppart.propsec { background: #fffaf0; }
+.ppart.propsec .eyebrow { color: #8a5a00; }
+.stage-title { margin-top: 6px; color: var(--ink); }
+@media (max-width: 700px) { .pcardx-h { flex-direction: column; } .capbox { width: 100%; } }
+.drawer .ptile { flex-wrap: wrap; row-gap: 8px; }
+.drawer .ptile .cand-n { min-width: 180px; }
+.drawer .ptile .ptile-r { width: 100%; padding-left: 44px; justify-content: flex-start; }

@@ -18,19 +18,21 @@ function animate(fn: () => void) {
 const score = (p: Person, s: Slot) => Math.min(99, 48 + LEVEL[p.step] * 10 + (p.hire ? 10 : 0) + (p.km <= 20 ? 10 : p.km <= 50 ? 5 : 0) + (p.slot === s.id ? 8 : 0));
 
 /** Licznik, który nabija się od zera do wyniku (z opóźnieniem dla kolejnych wierszy). */
-function CountUp({ to, delay }: { to: number; delay: number }) {
+const STEP_MS = 700;
+
+function CountUp({ to, delay, ms = 1400 }: { to: number; delay: number; ms?: number }) {
   const [v, setV] = useState(0);
   useEffect(() => {
     let raf = 0;
     const t0 = performance.now() + delay;
     const tick = (t: number) => {
-      const k = Math.min(Math.max((t - t0) / 900, 0), 1);
+      const k = Math.min(Math.max((t - t0) / ms, 0), 1);
       setV(Math.round(to * (1 - Math.pow(1 - k, 3))));
       if (k < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [to, delay]);
+  }, [to, delay, ms]);
   return <>{v}%</>;
 }
 
@@ -106,7 +108,7 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
         <span className="yv-kpi"><b className="okc">{ready}</b> gotowych do pracy</span>
         <span className="yv-kpi"><b className="infoc">{cands.length - ready}</b> w drodze · {cohort(year)}</span>
         <span className="spacer" />
-        <button className={`btn${matched ? " ghost" : ""}`} onClick={() => animate(() => setMatched((m) => !m))} disabled={!out.length}>
+        <button className={`btn${matched ? " ghost" : ""}`} onClick={() => setMatched((m) => !m)} disabled={!out.length}>
           {matched ? "← Pokaż listy" : "Dopasuj do stanowisk"}
         </button>
       </div>
@@ -132,17 +134,24 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
           {out.map((s) => <button key={s.id} className="plain" onClick={() => onSlot(s.pos.id, s.year)}><SlotTile s={s} /></button>)}
           {!out.length && <span className="sm muted">W tym roku nikt nie odchodzi ze stanowisk inżynierskich.</span>}
         </div>
-        <div className="yv-list arrows" aria-hidden="true">{matched && out.map((s) => <span key={s.id} className="yv-arrow">→</span>)}</div>
+        <div className="yv-list arrows" aria-hidden="true">{matched && out.map((s, i) => <span key={s.id} className="yv-arrow" style={{ animationDelay: `${i * STEP_MS + 250}ms` }}>→</span>)}</div>
         <div className="yv-list">
           {matched
-            ? pairs.map(({ s, p, kind }, i) => p ? (
-              <PersonTile key={s.id} p={p} vt className={`${kind} pop`} meta={`${p.school} · ${p.home}, ${p.km} km${p.hire ? " · „zatrudniłbym”" : ""}`}
-                right={<>
-                  <span className={`score ${kind}`} style={{ animationDelay: `${i * 150}ms` }}><CountUp to={score(p, s)} delay={350 + i * 150} /></span>
-                  {kind === "prop" && <button className="btn small" onClick={() => assign(s, p)}>Przypisz</button>}
-                </>} />
-            ) : (
-              <div key={s.id} className="ptile gaptile"><span className="hole">+</span><span className="cand-n"><b className="sm">Luka</b><span className="xs">nikogo pasującego w programie</span></span></div>
+            ? pairs.map(({ s, p, kind }, i) => (
+              <div key={s.id} className="mslot">
+                <span className="mslot-ph" style={{ animationDelay: `${i * STEP_MS + 450}ms` }}>szukam kandydata…</span>
+                <div className="mslot-in" style={{ animationDelay: `${i * STEP_MS + 450}ms` }}>
+                  {p ? (
+                    <PersonTile p={p} className={`${kind} pop`} meta={`${p.school} · ${p.home}, ${p.km} km${p.hire ? " · „zatrudniłbym”" : ""}`}
+                      right={<>
+                        <span className={`score ${kind}`}><CountUp to={score(p, s)} delay={i * STEP_MS + 650} /></span>
+                        {kind === "prop" && <button className="btn small" onClick={() => assign(s, p)}>Przypisz</button>}
+                      </>} />
+                  ) : (
+                    <div className="ptile gaptile"><span className="hole">+</span><span className="cand-n"><b className="sm">Luka</b><span className="xs">nikogo pasującego w programie</span></span></div>
+                  )}
+                </div>
+              </div>
             ))
             : list.map((p) => <PersonTile key={p.id} p={p} vt right={p.slot ? <span className="chip ok">następca</span> : undefined} />)}
           {!matched && !list.length && <span className="sm muted">Nikogo na tym etapie.</span>}

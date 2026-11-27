@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CITIES, LEVEL, POSITIONS, STAGE4, UNIS, YEARS, fits, type Person, type Step } from "@/lib/mock";
+import { CITIES, LEVEL, POSITIONS, POS_SHORT, STAGE4, UNIS, YEARS, fits, type Person, type Step } from "@/lib/mock";
 import { useStore } from "@/lib/store";
 import StepTabs from "./StepTabs";
 import { Avatar, Level, StayChip } from "./ui";
@@ -79,7 +79,7 @@ export default function People() {
                   <td><Level step={p.step} /></td>
                   <td><b className="yr-b">{p.grad}</b></td>
                   <td><StayChip km={p.km} home={p.home} /></td>
-                  <td className="sm">{p.slot ? <span className="chip ok">następca: {slotLabel(p.slot)}</span> : fit.length ? `${fit.length} ${fit.length === 1 ? "stanowisko" : "stanowiska"}` : <span className="muted">–</span>}
+                  <td className="sm"><span className="fits">{p.slot ? <span className="chip ok">następca: {slotLabel(p.slot)}</span> : fit.length ? fit.map((x) => <span key={x.id} className="chip pos">{POS_SHORT[x.id]}</span>) : <span className="muted">–</span>}</span>
                     {openTasks.some((t) => t.person === p.id) && <span className="chip info" style={{ marginLeft: 4 }}>sprawa</span>}</td>
                 </tr>
               );

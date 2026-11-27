@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CITIES, POSITIONS, STEPS, UNIS, fits, stay, type Step } from "@/lib/mock";
+import { CITIES, POSITIONS, UNIS, fits, stay } from "@/lib/mock";
 import { useStore } from "@/lib/store";
 import { Avatar, Path, StayChip, StepChip } from "./ui";
 
@@ -55,18 +55,6 @@ export default function Profile() {
               <span className="sm">{open[0].action}: {open[0].due}</span>
             </button>
           )}
-
-          <div className="box">
-            <div className="row"><span className="eyebrow">Krok w programie</span><span className="spacer" /><span className="xs muted">ręczna poprawka</span></div>
-            <div className="seg" role="group" aria-label="Krok">
-              {STEPS.map((s) => (
-                <button key={s.id} className={p.step === s.id ? "on" : undefined}
-                  onClick={() => { updatePerson(p.id, { step: s.id as Step, history: [["dziś", `Zmiana kroku: ${s.name}`], ...p.history] }); say(`${p.name}: ${s.name.toLowerCase()}`); }}>
-                  {s.short}
-                </button>
-              ))}
-            </div>
-          </div>
 
           <div className="box">
             <div className="row"><span className="eyebrow">Dane</span><span className="spacer" /><button className="link" onClick={() => setEdit(!edit)}>{edit ? "Gotowe" : "Edytuj"}</button></div>
