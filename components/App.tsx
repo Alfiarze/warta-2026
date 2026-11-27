@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Nav from "./Nav";
 import Events from "./Events";
+import Home from "./Home";
 import People from "./People";
 import PhoneStage from "./PhoneStage";
 import Program from "./Program";
@@ -16,7 +17,7 @@ import Zapis from "./phone/Zapis";
 import { A, Router, useRoute } from "@/lib/router";
 import { StoreProvider, useStore } from "@/lib/store";
 
-const PANEL: Record<string, () => React.ReactElement> = { "/": SuccessionPlan, "/kandydaci": People, "/wydarzenia": Events, "/program": Program };
+const PANEL: Record<string, () => React.ReactElement> = { "/": Home, "/kandydaci": People, "/wydarzenia": Events, "/program": Program };
 const PHONE: Record<string, () => React.ReactElement> = { "/zapis": Zapis, "/student": Student, "/ocena": Ocena, "/uczelnia": Uczelnia };
 
 function Overlays() {
@@ -47,7 +48,7 @@ function View() {
   const { path } = useRoute();
   const Phone = PHONE[path];
   if (Phone) return <><PhoneStage><Phone key={path} /></PhoneStage><PhoneToast /></>;
-  const Page = PANEL[path] ?? SuccessionPlan;
+  const Page = PANEL[path] ?? Home;
   return (
     <div className="shell">
       <aside className="side">

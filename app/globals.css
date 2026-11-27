@@ -450,3 +450,26 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .offer .inp { height: 38px; border-radius: 10px; }
 .plan .bal b, .plan .bal span b { display: inline; font-size: inherit; font-weight: 700; }
 .plan .bal .xs { color: var(--ink-2); }
+
+/* ---------- widok „Stanowiska” (karty) ---------- */
+.viewswitch { align-self: flex-start; }
+.poscard { display: flex; flex-direction: column; overflow: hidden; }
+.poscard.urgent { border-color: #f1dca4; box-shadow: 0 0 0 1px #f1dca4, var(--shadow); }
+.poscard-h { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; padding: 18px 22px 12px; }
+.years { display: flex; flex-wrap: wrap; gap: 6px; }
+.yr { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.yr.open { background: var(--gap-bg); color: var(--gap); border: 1px dashed var(--gap); }
+.yr.ok { background: var(--lime-bg); color: var(--lime-ink); border: 1px solid var(--lime); }
+.poscard-b { display: grid; grid-template-columns: minmax(160px, .8fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px 24px; padding: 4px 22px 16px; }
+@media (max-width: 900px) { .poscard-b { grid-template-columns: 1fr; } }
+.pc-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.faces { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.face { display: flex; gap: 8px; align-items: center; border: 0; background: var(--sunken); padding: 4px 12px 4px 4px; border-radius: 999px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.face:hover { background: var(--line); }
+.face .avatar { width: 30px; height: 30px; font-size: 11px; }
+.face > span:not(.avatar) { display: flex; flex-direction: column; line-height: 1.2; }
+.face b { font-size: 13px; }
+.face small { font-size: 11px; color: var(--ink-3); }
+.more { font-size: 13px; font-weight: 700; color: var(--blue); text-decoration: none; padding: 0 6px; }
+.poscard-f { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 22px; background: var(--sunken); border-top: 1px solid var(--line-2); }
+.poscard.urgent .poscard-f { background: #fff8e6; }

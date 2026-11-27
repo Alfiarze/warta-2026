@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import { IconCoins, IconGrid, IconMap, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
 
 const MAIN = [
-  ["/", "Plan sukcesji", IconGrid],
+  ["/", "Stanowiska", IconGrid],
   ["/kandydaci", "Kandydaci", IconUsers],
   ["/wydarzenia", "Wydarzenia i wyjazdy", IconMap],
   ["/program", "Praktyki i koszty", IconCoins],

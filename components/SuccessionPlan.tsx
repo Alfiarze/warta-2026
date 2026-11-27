@@ -11,7 +11,7 @@ import WhereMap from "./WhereMap";
  * Ostatni dzwonek stanowiska: najbliższe wolne miejsce, na które praktyka jeszcze zdąży.
  * Wolne miejsca, na które jest już za późno, liczymy osobno: tam zostaje rekrutacja z rynku.
  */
-function bell(pos: Position, all: Slot[]) {
+export function bell(pos: Position, all: Slot[]) {
   const open = all.filter((s) => s.pos.id === pos.id && !s.person).sort((a, b) => a.year - b.year);
   const late = open.filter((s) => lastCall(s.year) < SEASON_NOW).length;
   const next = open.find((s) => lastCall(s.year) >= SEASON_NOW);
