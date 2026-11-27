@@ -1,0 +1,47 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import QRCode from "qrcode";
+import { useEffect, useState } from "react";
+
+const VIEWS = [
+  ["/zapis", "Zapis kodem QR", "Student skanuje kod na Święta w domu albo w konkursie. 20 sekund, tylko pełnoletni."],
+  ["/student", "Student: moje oferty", "Bez paska etapów. Konkretne oferty z datą i stawką, przyszłe stanowisko i jawna pensja."],
+  ["/ocena", "Opiekun praktyki", "Link z SMS-a. Trzy pytania, w tym „Zatrudniłbyś?”. 10 sekund."],
+  ["/uczelnia", "Prowadzący na uczelni", "Pierwszy odsiew robi uczelnia: prowadzący wskazuje najlepszych z konkursu projektowego."],
+] as const;
+
+export default function PhoneStage({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const cur = VIEWS.find(([h]) => h === path) ?? VIEWS[0];
+  const [qr, setQr] = useState("");
+  useEffect(() => {
+    QRCode.toDataURL(`${window.location.origin}/zapis`, { margin: 1, width: 300, color: { dark: "#04243e", light: "#ffffff" } }).then(setQr);
+  }, []);
+  return (
+    <div className="stage">
+      <div className="stage-l">
+        <Link href="/" className="link">← Panel kadr</Link>
+        <span className="eyebrow">Widok zewnętrzny</span>
+        <h1 className="title" style={{ fontSize: 26 }}>{cur[1]}</h1>
+        <p className="lead">{cur[2]}</p>
+        {path === "/zapis" && qr && (
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="qr"><img src={qr} alt="Kod QR do zapisu" /></div>
+            <span className="xs muted">Zeskanuj telefonem, żeby otworzyć zapis.</span>
+          </div>
+        )}
+      </div>
+      <div className="phone">
+        <div className="screen">
+          <span className="notch" aria-hidden="true" />
+          <div className="screen-b">{children}</div>
+        </div>
+      </div>
+      <nav className="stage-r" aria-label="Widoki zewnętrzne">
+        {VIEWS.map(([h, l]) => <Link key={h} href={h} className={h === path ? "on" : undefined}>{l}</Link>)}
+      </nav>
+    </div>
+  );
+}
