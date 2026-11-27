@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db } from "@/lib/db";
-import { PLACES, SCHOLAR_STAGES, SIGNAL_TYPES, levelName } from "@/lib/constants";
-import { addDays, today } from "@/lib/format";
+import { db, newToken } from "@/lib/db";
+import { EVENT_TYPES, HOME_OTHER, PLACES, SIGNAL_TYPES, STUDY_YEARS, stageName } from "@/lib/constants";
+import { academicYear, addDays, today } from "@/lib/format";
 
 const AUTHOR = "Dominika";
 
@@ -32,81 +32,157 @@ function done() {
   revalidatePath("/", "layout");
 }
 
-function logSignal(studentId: number, type: string, title: string, note = "", date = today(), author = AUTHOR) {
-  db().prepare("INSERT INTO signals (student_id, type, title, note, date, author) VALUES (?, ?, ?, ?, ?, ?)").run(studentId, type, title, note, date, author);
+function logSignal(studentId: number, type: string, title: string, note = "", opts: { date?: string; author?: string; score?: number | null; eventId?: number | null } = {}) {
+  db()
+    .prepare("INSERT INTO signals (student_id, event_id, type, title, note, score, date, author) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(studentId, opts.eventId ?? null, type, title, note, opts.score ?? null, opts.date ?? today(), opts.author ?? AUTHOR);
 }
 
-function setLevelInternal(studentId: number, level: number, note = "") {
+/** Przenosi na etap tylko w górę (chyba że force), zmiana zostaje w historii. */
+function moveTo(studentId: number, level: number, note = "", force = false) {
   const lv = Math.min(Math.max(level, 1), 6);
   const cur = db().prepare("SELECT level FROM students WHERE id = ?").get(studentId) as { level: number } | undefined;
-  if (!cur || cur.level === lv) return;
+  if (!cur || cur.level === lv || (!force && lv < cur.level)) return;
   db().prepare("UPDATE students SET level = ? WHERE id = ?").run(lv, studentId);
-  logSignal(studentId, "poziom", `${lv > cur.level ? "Przeniesiony" : "Cofnięty"} na poziom ${lv}: ${levelName(lv)}`, note);
+  logSignal(studentId, "poziom", `${lv > cur.level ? "Etap" : "Cofnięty na etap"} ${lv}: ${stageName(lv)}`, note);
 }
 
-/* ---------- Studenci ---------- */
-
-function studentFields(fd: FormData) {
-  return {
-    name: must(fd, "name"),
-    field: str(fd, "field"),
-    uni_id: str(fd, "uni_id") || null,
-    year: str(fd, "year"),
-    km: int(fd, "km"),
-    home: str(fd, "home"),
-    mentor: str(fd, "mentor"),
-    grad_year: int(fd, "grad_year"),
-    email: str(fd, "email"),
-    phone: str(fd, "phone"),
-    interests: str(fd, "interests"),
-    preferred_contact: str(fd, "preferred_contact"),
-    next_step: str(fd, "next_step"),
-  };
+/** Miejscowość z formularza → (nazwa, km). */
+function homeKm(fd: FormData): { home: string; km: number | null } {
+  const home = str(fd, "home");
+  const km = int(fd, "km");
+  if (PLACES[home]) return { home, km: km ?? PLACES[home].km };
+  if (HOME_OTHER[home] != null) return { home: str(fd, "home_name") || home, km: km ?? HOME_OTHER[home] };
+  return { home, km };
 }
+
+function gradFrom(fd: FormData): { year_label: string; grad_year: number | null } {
+  const y = STUDY_YEARS.find(([, short]) => short === str(fd, "year"));
+  if (!y) return { year_label: str(fd, "year"), grad_year: int(fd, "grad_year") };
+  return { year_label: y[1], grad_year: int(fd, "grad_year") ?? academicYear() + y[2] };
+}
+
+function createStudent(fd: FormData, author: string): number {
+  const { home, km } = homeKm(fd);
+  const { year_label, grad_year } = gradFrom(fd);
+  const r = db()
+    .prepare(`INSERT INTO students (token, mentor_token, name, uni_id, field, year_label, grad_year, home, km, email, phone, level, consent_date, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`)
+    .run(newToken(), newToken(), must(fd, "name"), str(fd, "uni_id") || null, str(fd, "field"), year_label, grad_year, home, km,
+      str(fd, "email"), str(fd, "phone"), str(fd, "consent") ? today() : null, today());
+  const sid = Number(r.lastInsertRowid);
+  if (author === "formularz") logSignal(sid, "zapis", SIGNAL_TYPES.zapis.title, "", { author });
+  return sid;
+}
+
+/** Obecność na wydarzeniu: sygnał powiązany z wydarzeniem i przejście na etap wydarzenia. */
+function markPresent(eventId: number, studentId: number, note = "", author = AUTHOR) {
+  const e = db().prepare("SELECT * FROM events WHERE id = ?").get(eventId) as { type: string; title: string; date: string } | undefined;
+  if (!e) return;
+  const t = EVENT_TYPES[e.type];
+  db().prepare("UPDATE guests SET present = 1, status = 'going' WHERE event_id = ? AND student_id = ?").run(eventId, studentId);
+  const has = db().prepare("SELECT 1 FROM signals WHERE event_id = ? AND student_id = ? AND type <> 'poziom'").get(eventId, studentId);
+  if (!has) logSignal(studentId, t.signal, e.type === "projekt" ? "Wskazany przez koordynatora uczelni" : e.title, note || `${t.present}: ${e.title}`, { eventId, author, date: e.date <= today() ? e.date : today() });
+  moveTo(studentId, t.level, `Po wydarzeniu: ${e.title}`);
+}
+
+/* ---------- Strony publiczne: zapis, ścieżka studenta, ocena opiekuna ---------- */
+
+export async function register(fd: FormData) {
+  if (!str(fd, "consent")) throw new Error("Bez zgody nie możemy zapisać danych.");
+  const sid = createStudent(fd, "formularz");
+  const eventId = int(fd, "event_id");
+  if (eventId) {
+    const e = db().prepare("SELECT date, type FROM events WHERE id = ?").get(eventId) as { date: string; type: string } | undefined;
+    if (e) {
+      db().prepare("INSERT OR IGNORE INTO guests (event_id, student_id, status) VALUES (?, ?, 'going')").run(eventId, sid);
+      // Zapis w dniu spotkania (np. kod QR na stoisku) od razu potwierdza obecność.
+      // Przy praktykach i zadaniach z uczelnią zapis to tylko zgłoszenie: ocenia opiekun albo koordynator.
+      if (e.date <= today() && EVENT_TYPES[e.type].level <= 2) markPresent(eventId, sid);
+    }
+  }
+  const { token } = db().prepare("SELECT token FROM students WHERE id = ?").get(sid) as { token: string };
+  done();
+  redirect(`/moja/${token}?nowy=1`);
+}
+
+export async function rsvp(fd: FormData) {
+  const token = must(fd, "token");
+  const s = db().prepare("SELECT id FROM students WHERE token = ?").get(token) as { id: number } | undefined;
+  if (!s) throw new Error("Nie znaleziono");
+  const eventId = id(fd, "event_id");
+  db().prepare("INSERT INTO guests (event_id, student_id, status) VALUES (?, ?, 'going') ON CONFLICT(event_id, student_id) DO UPDATE SET status = 'going'").run(eventId, s.id);
+  done();
+}
+
+export async function forgetMe(fd: FormData) {
+  db().prepare("DELETE FROM students WHERE token = ?").run(must(fd, "token"));
+  done();
+  redirect("/zapis?usunieto=1");
+}
+
+export async function rate(fd: FormData) {
+  const s = db().prepare("SELECT id, level FROM students WHERE mentor_token = ?").get(must(fd, "token")) as { id: number; level: number } | undefined;
+  if (!s) throw new Error("Nie znaleziono");
+  const score = Math.min(Math.max(id(fd, "score"), 1), 5);
+  const who = str(fd, "who") || "opiekun praktyki";
+  logSignal(s.id, "ocena", `Ocena opiekuna po praktyce: ${score}/5`, str(fd, "note"), { score, author: who });
+  if (s.level < 3) moveTo(s.id, 3, "Praktyka oceniona przez opiekuna.");
+  done();
+  redirect(`/ocena/${str(fd, "token")}?ok=${score}`);
+}
+
+/** Koordynator uczelni wskazuje najlepszych z zadania projektowego: to pierwsza selekcja, zanim zajmą się nimi kadry. */
+export async function coordinatorPick(fd: FormData) {
+  const u = db().prepare("SELECT id, coordinator FROM universities WHERE token = ?").get(must(fd, "token")) as { id: string; coordinator: string } | undefined;
+  if (!u) throw new Error("Nie znaleziono");
+  const g = db().prepare("SELECT g.event_id, g.student_id, g.present FROM guests g JOIN events e ON e.id = g.event_id WHERE g.id = ? AND e.uni_id = ?").get(id(fd), u.id) as
+    { event_id: number; student_id: number; present: number } | undefined;
+  if (!g) throw new Error("Nie ma takiego uczestnika");
+  if (!g.present) markPresent(g.event_id, g.student_id, str(fd, "note"), u.coordinator.split(",")[0] || "koordynator uczelni");
+  done();
+}
+
+/* ---------- Panel: studenci ---------- */
 
 export async function addStudent(fd: FormData) {
-  const f = studentFields(fd);
-  const level = Math.min(Math.max(int(fd, "level") ?? 1, 1), 6);
-  const consent = str(fd, "consent") ? today() : null;
-  const r = db()
-    .prepare(`INSERT INTO students (name, field, uni_id, year, km, home, mentor, level, next_step, grad_year, email, phone, interests, preferred_contact, consent_date, created_at)
-      VALUES (@name, @field, @uni_id, @year, @km, @home, @mentor, @level, @next_step, @grad_year, @email, @phone, @interests, @preferred_contact, @consent, @created)`)
-    .run({ ...f, level, consent, created: today() });
-  const sid = Number(r.lastInsertRowid);
-  const type = str(fd, "signal_type") || "kontakt";
-  logSignal(sid, type, SIGNAL_TYPES[type]?.title ?? "Pierwszy kontakt", str(fd, "signal_note") || "Dodany do Indeksu.");
+  const sid = createStudent(fd, AUTHOR);
+  const type = str(fd, "signal_type") || "targi";
+  logSignal(sid, type, SIGNAL_TYPES[type]?.title ?? "Pierwszy kontakt", str(fd, "signal_note") || "Dodany ręcznie przez kadry.");
   done();
   redirect(`/studenci/${sid}`);
 }
 
 export async function updateStudent(fd: FormData) {
   const sid = id(fd);
-  const f = studentFields(fd);
+  const { home, km } = homeKm(fd);
+  const { year_label, grad_year } = gradFrom(fd);
   db()
-    .prepare(`UPDATE students SET name=@name, field=@field, uni_id=@uni_id, year=@year, km=@km, home=@home, mentor=@mentor, grad_year=@grad_year,
-      email=@email, phone=@phone, interests=@interests, preferred_contact=@preferred_contact WHERE id=@id`)
-    .run({ ...f, id: sid });
-  const consent = str(fd, "consent");
-  db().prepare("UPDATE students SET consent_date = CASE WHEN ? = '' THEN NULL ELSE COALESCE(consent_date, ?) END WHERE id = ?").run(consent, today(), sid);
+    .prepare("UPDATE students SET name=?, uni_id=?, field=?, year_label=?, grad_year=?, home=?, km=?, email=?, phone=?, mentor=? WHERE id=?")
+    .run(must(fd, "name"), str(fd, "uni_id") || null, str(fd, "field"), year_label, grad_year, home, km, str(fd, "email"), str(fd, "phone"), str(fd, "mentor"), sid);
   done();
 }
 
 export async function deleteStudent(fd: FormData) {
+  // Kaskada usuwa sygnały i miejsca na listach gości: nic z danych osoby nie zostaje.
   db().prepare("DELETE FROM students WHERE id = ?").run(id(fd));
   done();
-  redirect("/studenci");
+  redirect("/sciezka");
 }
 
 export async function setLevel(fd: FormData) {
-  setLevelInternal(id(fd), id(fd, "level"));
+  const cur = db().prepare("SELECT level FROM students WHERE id = ?").get(id(fd)) as { level: number } | undefined;
+  moveTo(id(fd), id(fd, "level"), str(fd, "note"), true);
+  if (cur && cur.level < 5 && id(fd, "level") === 5) logSignal(id(fd), "stypendium", SIGNAL_TYPES.stypendium.title, str(fd, "note"));
   done();
 }
 
 export async function addSignal(fd: FormData) {
   const sid = id(fd, "student_id");
-  const type = str(fd, "type") || "kontakt";
-  const title = str(fd, "title") || SIGNAL_TYPES[type]?.title || "Sygnał";
-  logSignal(sid, type, title, str(fd, "note"), str(fd, "date") || today());
+  const type = str(fd, "type") || "notatka";
+  const note = str(fd, "note");
+  const title = str(fd, "title") || (type === "notatka" ? note.slice(0, 80) || "Notatka" : SIGNAL_TYPES[type]?.title || "Sygnał");
+  logSignal(sid, type, title, type === "notatka" && !str(fd, "title") ? (note.length > 80 ? note : "") : note, { date: str(fd, "date") || today() });
   done();
 }
 
@@ -115,76 +191,40 @@ export async function deleteSignal(fd: FormData) {
   done();
 }
 
-export async function updateNextStep(fd: FormData) {
-  db().prepare("UPDATE students SET next_step = ? WHERE id = ?").run(str(fd, "next_step"), id(fd));
-  done();
-}
+/* ---------- Panel: dziś do ruszenia ---------- */
 
-export async function completeNextStep(fd: FormData) {
+export async function todayDone(fd: FormData) {
   const sid = id(fd);
-  const s = db().prepare("SELECT next_step FROM students WHERE id = ?").get(sid) as { next_step: string } | undefined;
-  if (s?.next_step) {
-    logSignal(sid, "krok", "Wykonano następny krok", s.next_step);
-    db().prepare("UPDATE students SET next_step = '' WHERE id = ?").run(sid);
-    db().prepare("UPDATE todos SET done = 1 WHERE student_id = ? AND done = 0").run(sid);
-  }
+  logSignal(sid, "krok", str(fd, "todo") || "Kontakt z kadr", str(fd, "note"));
+  db().prepare("UPDATE students SET snooze_until = ? WHERE id = ?").run(addDays(today(), 30), sid);
   done();
 }
 
-export async function remindLater(fd: FormData) {
-  const sid = id(fd);
-  const s = db().prepare("SELECT name, next_step FROM students WHERE id = ?").get(sid) as { name: string; next_step: string } | undefined;
-  if (s) {
-    db()
-      .prepare("INSERT INTO todos (title, why, due, href, student_id) VALUES (?, ?, ?, ?, ?)")
-      .run(`Wróć do: ${s.name}`, s.next_step, addDays(today(), 14), `/studenci/${sid}`, sid);
-  }
+export async function todayLater(fd: FormData) {
+  db().prepare("UPDATE students SET snooze_until = ? WHERE id = ?").run(addDays(today(), 14), id(fd));
   done();
 }
 
-export async function addNote(fd: FormData) {
-  const text = str(fd, "text");
-  if (text) db().prepare("INSERT INTO notes (student_id, text, author, date) VALUES (?, ?, ?, ?)").run(id(fd, "student_id"), text, str(fd, "author") || AUTHOR, today());
+export async function inviteOne(fd: FormData) {
+  const sid = id(fd, "student_id");
+  const eventId = id(fd, "event_id");
+  const e = db().prepare("SELECT title FROM events WHERE id = ?").get(eventId) as { title: string } | undefined;
+  if (!e) throw new Error("Nie ma takiego wydarzenia");
+  db().prepare("INSERT OR IGNORE INTO guests (event_id, student_id, status) VALUES (?, ?, 'waiting')").run(eventId, sid);
+  logSignal(sid, "krok", `Zaproszony: ${e.title}`, "", { eventId });
+  db().prepare("UPDATE students SET snooze_until = ? WHERE id = ?").run(addDays(today(), 14), sid);
   done();
 }
 
-export async function deleteNote(fd: FormData) {
-  db().prepare("DELETE FROM notes WHERE id = ?").run(id(fd));
-  done();
-}
-
-/* ---------- Zadania na pulpicie ---------- */
-
-export async function addTodo(fd: FormData) {
-  const sid = int(fd, "student_id");
-  db()
-    .prepare("INSERT INTO todos (title, why, due, href, student_id) VALUES (?, ?, ?, ?, ?)")
-    .run(must(fd, "title"), str(fd, "why"), str(fd, "due") || null, sid ? `/studenci/${sid}` : "", sid);
-  done();
-}
-
-export async function toggleTodo(fd: FormData) {
-  db().prepare("UPDATE todos SET done = 1 - done WHERE id = ?").run(id(fd));
-  done();
-}
-
-export async function deleteTodo(fd: FormData) {
-  db().prepare("DELETE FROM todos WHERE id = ?").run(id(fd));
-  done();
-}
-
-/* ---------- Wydarzenia ---------- */
+/* ---------- Panel: wydarzenia ---------- */
 
 export async function addEvent(fd: FormData) {
   const place = must(fd, "place");
   if (!PLACES[place]) throw new Error("Nieznane miejsce");
+  const type = EVENT_TYPES[str(fd, "type")] ? str(fd, "type") : "zaklad";
   const r = db()
-    .prepare(`INSERT INTO events (type, title, place, date, time, capacity, gains, signal, invite, agenda, transport)
-      VALUES (@type, @title, @place, @date, @time, @capacity, @gains, @signal, @invite, @agenda, @transport)`)
-    .run({
-      type: str(fd, "type") || "zaklad", title: must(fd, "title"), place, date: must(fd, "date"), time: str(fd, "time"), capacity: int(fd, "capacity"),
-      gains: str(fd, "gains"), signal: str(fd, "signal"), invite: str(fd, "invite"), agenda: str(fd, "agenda"), transport: str(fd, "transport"),
-    });
+    .prepare("INSERT INTO events (type, title, place, date, time, capacity, gains, transport, uni_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(type, must(fd, "title"), place, must(fd, "date"), str(fd, "time"), int(fd, "capacity"), str(fd, "gains"), str(fd, "transport"), str(fd, "uni_id") || null);
   done();
   redirect(`/wydarzenia/${r.lastInsertRowid}`);
 }
@@ -195,31 +235,20 @@ export async function deleteEvent(fd: FormData) {
   redirect("/wydarzenia");
 }
 
-export async function addGuest(fd: FormData) {
+/** Zaprasza grupę docelową wydarzenia: osoby z etapu tuż przed nim (dla spotkań w regionie: wszystkich do 50 km). */
+export async function inviteTarget(fd: FormData) {
   const eventId = id(fd, "event_id");
-  const sid = int(fd, "student_id");
-  let name = str(fd, "name");
-  let uni = str(fd, "uni");
-  if (sid) {
-    const s = db().prepare("SELECT s.name, u.name AS uni FROM students s LEFT JOIN universities u ON u.id = s.uni_id WHERE s.id = ?").get(sid) as { name: string; uni: string | null } | undefined;
-    if (!s) throw new Error("Nie ma takiego studenta");
-    name = s.name;
-    uni = s.uni ?? "";
-    const exists = db().prepare("SELECT 1 FROM guests WHERE event_id = ? AND student_id = ?").get(eventId, sid);
-    if (exists) return done();
-  }
-  if (!name) throw new Error("Podaj osobę");
-  db().prepare("INSERT INTO guests (event_id, student_id, name, uni, ride, status) VALUES (?, ?, ?, ?, ?, ?)").run(eventId, sid, name, uni, str(fd, "ride"), str(fd, "status") || "waiting");
+  const e = db().prepare("SELECT type FROM events WHERE id = ?").get(eventId) as { type: string } | undefined;
+  if (!e) throw new Error("Nie ma takiego wydarzenia");
+  const lv = EVENT_TYPES[e.type].level;
+  const where = e.type === "region" ? "s.km <= 50 AND s.level < 6" : lv === 1 ? "s.level = 1" : "s.level = ?";
+  const args = e.type === "region" || lv === 1 ? [] : [lv - 1];
+  db().prepare(`INSERT OR IGNORE INTO guests (event_id, student_id, status) SELECT ?, s.id, 'waiting' FROM students s WHERE ${where}`).run(eventId, ...args);
   done();
 }
 
-export async function inviteFromIndex(fd: FormData) {
-  const eventId = id(fd, "event_id");
-  db()
-    .prepare(`INSERT INTO guests (event_id, student_id, name, uni, status)
-      SELECT ?, s.id, s.name, COALESCE(u.name, ''), 'waiting' FROM students s LEFT JOIN universities u ON u.id = s.uni_id
-      WHERE s.level = 1 AND s.id NOT IN (SELECT student_id FROM guests WHERE event_id = ? AND student_id IS NOT NULL)`)
-    .run(eventId, eventId);
+export async function addGuest(fd: FormData) {
+  db().prepare("INSERT OR IGNORE INTO guests (event_id, student_id, status) VALUES (?, ?, 'waiting')").run(id(fd, "event_id"), id(fd, "student_id"));
   done();
 }
 
@@ -230,103 +259,20 @@ export async function setGuestStatus(fd: FormData) {
   done();
 }
 
-export async function remindGuest(fd: FormData) {
-  db().prepare("UPDATE guests SET reminded = 1 WHERE id = ?").run(id(fd));
+export async function togglePresent(fd: FormData) {
+  const g = db().prepare("SELECT * FROM guests WHERE id = ?").get(id(fd)) as { event_id: number; student_id: number; present: number } | undefined;
+  if (!g) return done();
+  if (g.present) {
+    // Cofnięcie obecności usuwa sygnał z tego wydarzenia (etap zostaje, można go cofnąć w profilu).
+    db().prepare("UPDATE guests SET present = 0 WHERE id = ?").run(id(fd));
+    db().prepare("DELETE FROM signals WHERE event_id = ? AND student_id = ? AND type NOT IN ('poziom', 'krok')").run(g.event_id, g.student_id);
+  } else {
+    markPresent(g.event_id, g.student_id);
+  }
   done();
 }
 
 export async function deleteGuest(fd: FormData) {
   db().prepare("DELETE FROM guests WHERE id = ?").run(id(fd));
-  done();
-}
-
-const PRESENCE: Record<string, { type: string; level: number }> = {
-  zaklad: { type: "wizyta", level: 2 },
-  uczelnia: { type: "targi", level: 1 },
-  region: { type: "kontakt", level: 1 },
-  szkola: { type: "szkola", level: 1 },
-};
-
-export async function togglePresent(fd: FormData) {
-  const gid = id(fd);
-  const g = db()
-    .prepare("SELECT g.*, e.type AS etype, e.title AS etitle, e.date AS edate FROM guests g JOIN events e ON e.id = g.event_id WHERE g.id = ?")
-    .get(gid) as { present: number; student_id: number | null; etype: string; etitle: string; edate: string } | undefined;
-  if (!g) return done();
-  const present = g.present ? 0 : 1;
-  db().prepare("UPDATE guests SET present = ?, status = 'going' WHERE id = ?").run(present, gid);
-  if (present && g.student_id) {
-    const p = PRESENCE[g.etype] ?? PRESENCE.region;
-    logSignal(g.student_id, p.type, g.etitle, "Obecność potwierdzona na wydarzeniu.", g.edate <= today() ? g.edate : today());
-    const cur = db().prepare("SELECT level FROM students WHERE id = ?").get(g.student_id) as { level: number };
-    if (cur.level < p.level) setLevelInternal(g.student_id, p.level, `Po wydarzeniu: ${g.etitle}`);
-  }
-  done();
-}
-
-/* ---------- Uczelnie ---------- */
-
-export async function addUni(fd: FormData) {
-  const name = must(fd, "name");
-  const short = str(fd, "short") || name.split(/\s+/).map((w) => w[0]).join("").toUpperCase();
-  const uid = (str(fd, "short") || name).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || `u${Date.now()}`;
-  db()
-    .prepare("INSERT OR IGNORE INTO universities (id, name, short, fields, status, active, contact) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(uid, name, short, str(fd, "fields"), str(fd, "status") || "Nowy kontakt", str(fd, "active") ? 1 : 0, str(fd, "contact"));
-  done();
-}
-
-export async function updateUni(fd: FormData) {
-  db()
-    .prepare("UPDATE universities SET fields = ?, status = ?, contact = ?, active = ? WHERE id = ?")
-    .run(str(fd, "fields"), str(fd, "status"), str(fd, "contact"), str(fd, "active") ? 1 : 0, must(fd, "id"));
-  done();
-}
-
-export async function addUniTask(fd: FormData) {
-  db()
-    .prepare("INSERT INTO uni_tasks (uni_id, kind, title, course, period, apps, picked_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(str(fd, "uni_id") || null, str(fd, "kind") || "Zadanie projektowe", must(fd, "title"), str(fd, "course"), str(fd, "period"), str(fd, "apps"), int(fd, "picked_id"), str(fd, "status") || "Szkic");
-  done();
-}
-
-export async function updateUniTask(fd: FormData) {
-  const tid = id(fd);
-  const picked = int(fd, "picked_id");
-  const status = str(fd, "status") || "Szkic";
-  const before = db().prepare("SELECT picked_id, title, kind FROM uni_tasks WHERE id = ?").get(tid) as { picked_id: number | null; title: string; kind: string } | undefined;
-  db().prepare("UPDATE uni_tasks SET status = ?, apps = ?, picked_id = ? WHERE id = ?").run(status, str(fd, "apps"), picked, tid);
-  if (before && picked && picked !== before.picked_id) {
-    logSignal(picked, before.kind.startsWith("Temat") ? "temat" : "projekt", `Wskazany przez prowadzącego: ${before.kind.toLowerCase()}`, before.title);
-  }
-  done();
-}
-
-export async function deleteUniTask(fd: FormData) {
-  db().prepare("DELETE FROM uni_tasks WHERE id = ?").run(id(fd));
-  done();
-}
-
-/* ---------- Stypendia ---------- */
-
-export async function scholarshipNext(fd: FormData) {
-  const sid = id(fd, "student_id");
-  const cur = db().prepare("SELECT stage FROM scholarships WHERE student_id = ?").get(sid) as { stage: number } | undefined;
-  const stage = Math.min((cur?.stage ?? 0) + 1, 3);
-  db().prepare("INSERT INTO scholarships (student_id, stage) VALUES (?, ?) ON CONFLICT(student_id) DO UPDATE SET stage = excluded.stage").run(sid, stage);
-  logSignal(sid, stage === 3 ? "ocena" : "krok", `Stypendium: ${SCHOLAR_STAGES[stage].toLowerCase()}`);
-  if (stage === 3) setLevelInternal(sid, 5, "Umowa stypendialna podpisana.");
-  done();
-}
-
-export async function updateScholarship(fd: FormData) {
-  db()
-    .prepare("UPDATE scholarships SET amount = ?, years = ?, start = ? WHERE student_id = ?")
-    .run(str(fd, "amount"), str(fd, "years"), str(fd, "start"), id(fd, "student_id"));
-  done();
-}
-
-export async function cancelScholarship(fd: FormData) {
-  db().prepare("DELETE FROM scholarships WHERE student_id = ?").run(id(fd, "student_id"));
   done();
 }

@@ -71,3 +71,21 @@ export function longToday(): string {
   const days = ["Niedziela", "Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota"];
   return `${days[d.getDay()]}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
 }
+
+/** Rok rozpoczęcia bieżącego roku akademickiego (od września). */
+export function academicYear(d = new Date()): number {
+  return d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1;
+}
+
+/** Polska odmiana: 1 osoba, 2 osoby, 5 osób. */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const a = Math.abs(n) % 100;
+  const b = a % 10;
+  if (n === 1) return one;
+  if (b >= 2 && b <= 4 && (a < 12 || a > 14)) return few;
+  return many;
+}
+
+export function fmt1(n: number): string {
+  return (Math.round(n * 10) / 10).toLocaleString("pl-PL", { maximumFractionDigits: 1 });
+}

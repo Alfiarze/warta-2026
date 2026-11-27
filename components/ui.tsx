@@ -2,20 +2,6 @@
 
 import { useFormStatus } from "react-dom";
 
-/** Checkbox, który od razu wysyła formularz (np. odhaczenie zadania). */
-export function AutoCheckbox({ checked, label, id }: { checked: boolean; label: string; id: string }) {
-  return (
-    <input
-      type="checkbox"
-      id={id}
-      defaultChecked={checked}
-      aria-label={label}
-      onChange={(e) => e.currentTarget.form?.requestSubmit()}
-      style={{ marginTop: 2, flex: "none" }}
-    />
-  );
-}
-
 /** Przycisk z potwierdzeniem – do usuwania. */
 export function ConfirmButton({ children, message, className }: { children: React.ReactNode; message: string; className?: string }) {
   const { pending } = useFormStatus();
