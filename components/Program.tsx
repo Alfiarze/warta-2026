@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BAD_HIRE, COSTS, COST_TOTAL, KPI, PILOT, slots } from "@/lib/mock";
+import { BAD_HIRE, COSTS, COST_TOTAL, KPI, PILOT, POSITIONS, slots } from "@/lib/mock";
+import { useStore } from "@/lib/store";
 import { tys, zl } from "./ui";
 
 const GAP = slots().filter((s) => !s.person && s.year >= 2029).length;
@@ -20,10 +21,13 @@ const QA: [string, string][] = [
 ];
 
 export default function Program() {
+  const { priority } = useStore();
+  const prioCost = priority.size * (500 * 10 + 4800);
+  const prioNames = POSITIONS.filter((p) => priority.has(p.id)).map((p) => p.name.toLowerCase()).join(", ");
   const [interns, setInterns] = useState(10);
   const [schol, setSchol] = useState(4);
   const s = Math.min(schol, interns);
-  const fixed = 24000 + 14000 + 10000 + 15000;
+  const fixed = 24000 + 14000 + 10000 + 15000 + prioCost;
   const cost = fixed + interns * 12000 + Math.round(interns / 2) * 4800 + interns * 600 + s * 15000 + Math.round(interns * 0.8) * 3600;
   const hires = s * 0.75 + (interns - s) * 0.08;
   const perHire = hires ? cost / hires : 0;
@@ -50,13 +54,14 @@ export default function Program() {
 
       <div className="grid2">
         <section className="card">
-          <div className="card-h"><h2 className="h2">Kosztorys roczny</h2><span className="chip dark">{tys(COST_TOTAL)}</span></div>
+          <div className="card-h"><h2 className="h2">Kosztorys roczny</h2><span className="chip dark">{tys(COST_TOTAL + prioCost)}</span></div>
           <table className="costs">
             <tbody>
               {COSTS.map(([name, how, v]) => (
                 <tr key={name}><td><b style={{ fontWeight: 600 }}>{name}</b><div className="xs muted">{how}</div></td><td>{zl(v)}</td></tr>
               ))}
-              <tr className="total"><td>Razem rocznie</td><td>{zl(COST_TOTAL)}</td></tr>
+              <tr><td><b style={{ fontWeight: 600 }}>★ Stanowiska priorytetowe ({priority.size})</b><div className="xs muted">{prioNames || "brak"}: +500 zł stypendium × 10 mies. i gwarantowany nocleg</div></td><td>{zl(prioCost)}</td></tr>
+              <tr className="total"><td>Razem rocznie</td><td>{zl(COST_TOTAL + prioCost)}</td></tr>
             </tbody>
           </table>
         </section>

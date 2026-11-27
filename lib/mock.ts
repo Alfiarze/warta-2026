@@ -31,14 +31,14 @@ export function cohort(year: number): string {
 }
 
 export type Position = {
-  id: string; name: string; dept: string; fields: string[];
+  id: string; name: string; dept: string; fields: string[]; critical?: boolean;
   master: { name: string; years: number; role: string; confirmed: boolean } | null;
   out: Record<number, number>;
 };
 
 /** Stanowiska inżynierskie i przewidywane zwolnienia miejsc (bez nazwisk pracowników). */
 export const POSITIONS: Position[] = [
-  { id: "cs", name: "Operator centralnej sterowni", dept: "Produkcja", fields: ["Automatyka", "Energetyka"],
+  { id: "cs", name: "Operator centralnej sterowni", dept: "Produkcja", fields: ["Automatyka", "Energetyka"], critical: true,
     master: { name: "Jan", years: 31, role: "prowadzi piec od 1995", confirmed: true }, out: { 2027: 1, 2029: 1, 2030: 1, 2031: 2, 2033: 1 } },
   { id: "aur", name: "Automatyk utrzymania ruchu", dept: "Utrzymanie ruchu", fields: ["Automatyka", "Mechatronika"],
     master: { name: "Andrzej", years: 28, role: "sterowniki i napędy młynów", confirmed: true }, out: { 2028: 1, 2030: 1, 2031: 1, 2032: 1 } },
@@ -46,7 +46,7 @@ export const POSITIONS: Position[] = [
     master: { name: "Zbigniew", years: 33, role: "rozdzielnie i silniki SN", confirmed: false }, out: { 2027: 1, 2029: 1, 2031: 1, 2032: 1, 2034: 1 } },
   { id: "mur", name: "Mechanik utrzymania ruchu", dept: "Utrzymanie ruchu", fields: ["Mechanika", "Mechatronika"],
     master: { name: "Krzysztof", years: 29, role: "przenośniki i młyny", confirmed: true }, out: { 2028: 1, 2029: 1, 2030: 1, 2032: 1, 2033: 1 } },
-  { id: "tp", name: "Technolog pieca", dept: "Produkcja", fields: ["Inżynieria materiałowa", "Inżynieria chemiczna"],
+  { id: "tp", name: "Technolog pieca", dept: "Produkcja", fields: ["Inżynieria materiałowa", "Inżynieria chemiczna"], critical: true,
     master: { name: "Ryszard", years: 35, role: "proces wypalania klinkieru", confirmed: true }, out: { 2030: 1, 2031: 1, 2033: 1 } },
   { id: "lab", name: "Specjalista ds. jakości", dept: "Laboratorium", fields: ["Inżynieria materiałowa", "Inżynieria chemiczna"],
     master: { name: "Elżbieta", years: 27, role: "laboratorium kontroli jakości", confirmed: false }, out: { 2028: 1, 2031: 1, 2034: 1 } },
@@ -61,7 +61,7 @@ export const DEPTS = ["Produkcja", "Utrzymanie ruchu", "Laboratorium", "Kamienio
 export type Person = {
   id: string; name: string; home: string; km: number; school: string; field: string; year: string; grad: number;
   step: Step; slot?: string; last: string; lastWhen: string; score?: number; hire?: boolean; note?: string;
-  history: [string, string][];
+  history: [string, string][]; email?: string; notes?: string[];
 };
 
 /** slot = `${positionId}-${rok}`; jeden następca na jedno zwalniane miejsce. */
@@ -105,6 +105,20 @@ export const PEOPLE: Person[] = [
     last: "Zapis kodem QR na targach AGH", lastWhen: "6 mies. temu", history: [["maj 2026", "Targi AGH"]] },
   { id: "tomek", name: "Tomasz Lis", home: "Wieluń", km: 24, school: "PŁ", field: "Elektrotechnika", year: "I rok", grad: 2030, step: "pula",
     last: "Święta w domu, zapis kodem QR", lastWhen: "11 mies. temu", history: [["gru 2025", "Święta w domu"]] },
+  { id: "oskar", name: "Oskar Bąk", home: "Sieradz", km: 55, school: "PŁ", field: "Automatyka i robotyka", year: "I rok", grad: 2030, step: "pula",
+    last: "Zapis kodem QR na targach PŁ", lastWhen: "miesiąc temu", history: [["paź 2026", "Targi PŁ"]] },
+  { id: "julka", name: "Julia Kos", home: "Wieluń", km: 24, school: "PŁ", field: "Mechatronika", year: "II rok", grad: 2029, step: "pula",
+    last: "Święta w domu, zapis kodem QR", lastWhen: "11 mies. temu", history: [["gru 2025", "Święta w domu"]] },
+  { id: "lena", name: "Lena Kowal", home: "Radomsko", km: 42, school: "PCz", field: "Elektrotechnika", year: "II rok", grad: 2029, step: "pula",
+    last: "Zapis kodem QR na targach PCz", lastWhen: "2 mies. temu", history: [["wrz 2026", "Targi PCz"]] },
+  { id: "adam", name: "Adam Nowicki", home: "Częstochowa", km: 40, school: "PCz", field: "Automatyka", year: "I rok", grad: 2030, step: "pula",
+    last: "Zapis kodem QR na targach PCz", lastWhen: "2 mies. temu", history: [["wrz 2026", "Targi PCz"]] },
+  { id: "piotr", name: "Piotr Mazur", home: "Pajęczno", km: 14, school: "AGH", field: "Inżynieria materiałowa", year: "I rok", grad: 2030, step: "pula",
+    last: "Autokar do domu na Wszystkich Świętych", lastWhen: "4 tyg. temu", history: [["paź 2026", "Autokar Kraków → Pajęczno"]] },
+  { id: "ewa", name: "Ewa Król", home: "Bełchatów", km: 45, school: "AGH", field: "Górnictwo i geologia", year: "II rok", grad: 2029, step: "pula",
+    last: "Zapis kodem QR na targach AGH", lastWhen: "6 mies. temu", history: [["maj 2026", "Targi AGH"]] },
+  { id: "marek", name: "Marek Wójcik", home: "Wieluń", km: 24, school: "Liceum", field: "Klasa mat-fiz (Automatyka)", year: "maturzysta", grad: 2031, step: "pula",
+    last: "Lekcja w centralnej sterowni", lastWhen: "miesiąc temu", history: [["paź 2026", "Lekcja w centralnej sterowni dla klasy mat-fiz"]] },
 ];
 
 export const personOf = (id: string) => PEOPLE.find((p) => p.id === id);
@@ -118,13 +132,13 @@ export function stay(km: number) {
 export type Slot = { id: string; pos: Position; year: number; idx: number; person?: Person };
 
 /** Wszystkie zwalniane miejsca: stanowisko × rok × kolejne odejście. */
-export function slots(): Slot[] {
+export function slots(people: Person[] = PEOPLE): Slot[] {
   const out: Slot[] = [];
   for (const pos of POSITIONS) {
     for (const y of YEARS) {
       for (let i = 0; i < (pos.out[y] ?? 0); i++) {
         const id = `${pos.id}-${y}${i ? `-${i + 1}` : ""}`;
-        out.push({ id, pos, year: y, idx: i, person: PEOPLE.find((p) => p.slot === id) });
+        out.push({ id, pos, year: y, idx: i, person: people.find((p) => p.slot === id) });
       }
     }
   }
@@ -132,30 +146,71 @@ export function slots(): Slot[] {
 }
 
 /** Kandydaci z regionu pasujący do zwalnianego miejsca: kierunek, rok dyplomu, odległość. */
-export function candidatesFor(slot: Slot, taken: Set<string>): Person[] {
-  return PEOPLE.filter((p) => !p.slot && !taken.has(p.id) && p.grad <= slot.year && slot.pos.fields.some((f) => p.field.includes(f)))
+/** Czy osoba pasuje do stanowiska kierunkiem (stanowiska wymagają konkretnych kierunków inżynierskich). */
+export const fits = (p: Person, pos: Position) => pos.fields.some((f) => p.field.includes(f));
+
+export function candidatesFor(slot: Slot, taken: Set<string>, people: Person[] = PEOPLE, limit = 3): Person[] {
+  return people.filter((p) => !p.slot && !taken.has(p.id) && p.grad <= slot.year && fits(p, slot.pos))
     .sort((a, b) => a.km - b.km || STEPS.findIndex((s) => s.id === b.step) - STEPS.findIndex((s) => s.id === a.step))
-    .slice(0, 3);
+    .slice(0, limit);
+}
+
+/** Kandydaci na stanowisko: nieprzypisani, pasujący kierunkiem, z dyplomem przed ostatnim zwalnianym miejscem. */
+export function benchFor(pos: Position, people: Person[] = PEOPLE): Person[] {
+  const last = Math.max(...Object.keys(pos.out).map(Number));
+  return people.filter((p) => !p.slot && fits(p, pos) && p.grad <= last);
+}
+
+/**
+ * Ostatni dzwonek: następca musi zacząć praktykę ok. 3 lata przed zwolnieniem miejsca
+ * (praktyka → stypendium i dyplom → rok wdrożenia z mistrzem, zanim mistrz odejdzie).
+ */
+export const LEAD_YEARS = 3;
+export const lastCall = (year: number) => year - LEAD_YEARS;
+export const SEASON_NOW = 2027; // najbliższe lato praktyk
+
+/* ---------- Miejsca: współrzędne do mapy „Gdzie szukać” ---------- */
+
+export const PLANT = { name: "Trębaczew", lat: 51.03, lon: 18.88 };
+export const CITIES: Record<string, { lat: number; lon: number }> = {
+  "Trębaczew": { lat: 51.03, lon: 18.88 }, "Działoszyn": { lat: 51.12, lon: 18.86 }, "Pajęczno": { lat: 51.14, lon: 19.0 },
+  "Wieluń": { lat: 51.22, lon: 18.57 }, "Sieradz": { lat: 51.6, lon: 18.73 }, "Radomsko": { lat: 51.07, lon: 19.45 },
+  "Bełchatów": { lat: 51.37, lon: 19.36 }, "Częstochowa": { lat: 50.81, lon: 19.12 }, "Łódź": { lat: 51.76, lon: 19.46 },
+  "Kraków": { lat: 50.06, lon: 19.94 }, "Katowice": { lat: 50.26, lon: 19.02 },
+};
+export const UNIS: Record<string, { name: string; city: string; lead: string; contest: string; when: string; status: string }> = {
+  "PŁ": { name: "Politechnika Łódzka", city: "Łódź", lead: "dr inż. Marta Lis", contest: "Sterowanie młynem cementu", when: "zima 2026/27", status: "Konkurs trwa" },
+  "AGH": { name: "AGH w Krakowie", city: "Kraków", lead: "dr hab. inż. Piotr Sowa", contest: "Dodatki mineralne do klinkieru", when: "lato 2027", status: "Umowa podpisana" },
+  "PCz": { name: "Politechnika Częstochowska", city: "Częstochowa", lead: "dr inż. Ewa Mróz", contest: "Przeglądy przenośników taśmowych", when: "lato 2027", status: "Do uzgodnienia" },
+  "Liceum": { name: "Szkoły średnie w regionie", city: "Wieluń", lead: "dyrekcje szkół", contest: "Lekcja w centralnej sterowni", when: "co semestr", status: "Klasy mat-fiz" },
+};
+
+/** Odległość w linii prostej (km). */
+export function kmBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const R = 6371, r = Math.PI / 180;
+  const d = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(d)));
 }
 
 /* ---------- Ten tydzień ---------- */
 
-export type Task = { id: string; person: string; kind: string; why: string; action: string; channel: "SMS" | "E-mail"; message: string };
+/** Sprawa do załatwienia, zawsze przypięta do stanowiska (i zwykle do zwalnianego miejsca). */
+export type Task = { id: string; person: string; pos: string; slot?: string; due: string; kind: string; why: string; action: string; channel: "SMS" | "E-mail"; message: string };
 
 export const TASKS: Task[] = [
-  { id: "t1", person: "kacper", kind: "Wskazany przez uczelnię", why: "1. miejsce w konkursie PŁ „Sterowanie młynem cementu”. Pasuje do miejsca: automatyk UR, 2030.",
+  { id: "t1", person: "kacper", pos: "aur", slot: "aur-2030", due: "do 15.12", kind: "Wskazany przez uczelnię", why: "1. miejsce w konkursie PŁ „Sterowanie młynem cementu”. Pasuje do miejsca: automatyk UR, 2030.",
     action: "Oferta płatnej praktyki", channel: "E-mail",
     message: "Cześć Kacper! Dr inż. Marta Lis poleciła Cię po konkursie. Mamy dla Ciebie płatną praktykę w utrzymaniu ruchu: 1.07–31.08.2027, 5 200 zł brutto/mies. Praktyka zalicza 3 z 12 miesięcy wdrożenia. Uczy Andrzej, 28 lat przy sterownikach młynów. Potwierdzisz do 15 grudnia? Dominika, kadry Warty" },
-  { id: "t2", person: "igor", kind: "Napisał sam", why: "Pyta o praktykę w laboratorium. Mieszka 5 km od zakładu.",
+  { id: "t2", person: "igor", pos: "lab", slot: "lab-2031", due: "w tym tygodniu", kind: "Napisał sam", why: "Pyta o praktykę w laboratorium. Mieszka 5 km od zakładu.",
     action: "Odpowiedź z terminem", channel: "SMS",
     message: "Cześć Igor, tu Dominika z Warty. Tak, mamy praktykę w laboratorium latem 2027 (5 200 zł brutto/mies.). Zapraszam na krótką rozmowę 19.12 przy okazji przyjazdu na święta. Pasuje 10:00?" },
-  { id: "t3", person: "weronika", kind: "Gotowa na stypendium", why: "Ocena opiekuna 5/5, „zatrudniłbym: tak”. Dyplom 2027, miejsce: inżynier procesu przemiału.",
+  { id: "t3", person: "weronika", pos: "prz", slot: "prz-2029", due: "styczeń", kind: "Gotowa na stypendium", why: "Ocena opiekuna 5/5, „zatrudniłbym: tak”. Dyplom 2027, miejsce: inżynier procesu przemiału.",
     action: "Rozmowa o stypendium", channel: "E-mail",
     message: "Dzień dobry Weroniko, po Twojej praktyce opiekun napisał „zatrudniłbym”. Proponujemy stypendium 1 500 zł/mies. na ostatni rok i etat po obronie (umowa na 2 lata pracy, zwrot proporcjonalny, bez odsetek). Umówimy się na rozmowę w styczniu?" },
-  { id: "t4", person: "michal", kind: "Stygnie", why: "Cisza od 3 miesięcy po dobrej praktyce. Wraca na święta do Wielunia.",
+  { id: "t4", person: "michal", pos: "prz", slot: "prz-2032", due: "przed 23.12", kind: "Stygnie", why: "Cisza od 3 miesięcy po dobrej praktyce. Wraca na święta do Wielunia.",
     action: "Zaproszenie na Święta w domu", channel: "SMS",
     message: "Cześć Michał! 23.12 o 18:00 w Wieluniu robimy „Święta w domu”: pizza, turniej i inżynierowie z okolicy, którzy wrócili. 19.12 jedzie też nasz autokar z Łodzi do Wielunia. Wpadniesz?" },
-  { id: "t5", person: "", kind: "Mistrzowie na lato", why: "2 z 7 doświadczonych inżynierów nie potwierdziło jeszcze roli mistrza na praktyki 2027.",
+  { id: "t5", person: "", pos: "eur", due: "do 20.12", kind: "Mistrzowie na lato", why: "2 z 7 doświadczonych inżynierów nie potwierdziło jeszcze roli mistrza na praktyki 2027.",
     action: "Przypomnienie dla mistrzów", channel: "E-mail",
     message: "Panie Zbigniewie, Pani Elżbieto, przypominamy o roli mistrza na praktyki 2027: 4 tygodnie z praktykantem, dodatek 300 zł/mies. przez cały rok. Prosimy o potwierdzenie do 20 grudnia." },
 ];
@@ -227,3 +282,13 @@ export const CONTEST = {
 /** W stanie ustalonym: 10 praktykantów → 4 stypendia → ok. 3,5 etatu rocznie. */
 export const HIRES_PER_YEAR = 4 * 0.75 + 6 * 0.08; // 3,48 (to samo założenie co w symulatorze)
 export const COST_PER_HIRE = COST_TOTAL / HIRES_PER_YEAR;
+
+/** Najbliższe okazje do spotkania (zamiast osobnego modułu wydarzeń). */
+export const EVENTS: { id: string; when: string; city: string; title: string; season: "rok" | "dom"; for: string }[] = [
+  { id: "e1", when: "19 gru", city: "Łódź", title: "Autokar do domu na święta: Łódź → Wieluń → Działoszyn", season: "dom", for: "studenci PŁ z regionu" },
+  { id: "e2", when: "23 gru", city: "Wieluń", title: "Święta w domu: spotkanie studentów z okolicy", season: "dom", for: "wszyscy do 50 km" },
+  { id: "e3", when: "15 sty", city: "Wieluń", title: "Lekcja w centralnej sterowni dla klas mat-fiz", season: "dom", for: "maturzyści" },
+  { id: "e4", when: "4 mar", city: "Łódź", title: "Start konkursu projektowego PŁ", season: "rok", for: "Automatyka, ZIP, Elektrotechnika" },
+  { id: "e5", when: "12 mar", city: "Częstochowa", title: "Targi PCz i prelekcja o przenośnikach", season: "rok", for: "Mechanika, Mechatronika, Energetyka" },
+  { id: "e6", when: "8 kwi", city: "Kraków", title: "Prelekcja na AGH: jak działa piec cementowy", season: "rok", for: "Inżynieria materiałowa, Górnictwo" },
+];

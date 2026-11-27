@@ -1,19 +1,41 @@
 "use client";
 
+import { useEffect } from "react";
 import Nav from "./Nav";
 import People from "./People";
 import PhoneStage from "./PhoneStage";
 import Program from "./Program";
 import SuccessionPlan from "./SuccessionPlan";
-import Week from "./Week";
+import Profile from "./Profile";
+import Tasks from "./Tasks";
 import Ocena from "./phone/Ocena";
 import Student from "./phone/Student";
 import Uczelnia from "./phone/Uczelnia";
 import Zapis from "./phone/Zapis";
 import { A, Router, useRoute } from "@/lib/router";
+import { StoreProvider, useStore } from "@/lib/store";
 
-const PANEL: Record<string, () => React.ReactElement> = { "/": SuccessionPlan, "/tydzien": Week, "/nastepcy": People, "/program": Program };
+const PANEL: Record<string, () => React.ReactElement> = { "/": SuccessionPlan, "/kandydaci": People, "/program": Program };
 const PHONE: Record<string, () => React.ReactElement> = { "/zapis": Zapis, "/student": Student, "/ocena": Ocena, "/uczelnia": Uczelnia };
+
+function Overlays() {
+  const { toast, openProfile, showTasks } = useStore();
+  const { path } = useRoute();
+  // Zmiana zakładki albo Esc zamyka profil i listę spraw.
+  useEffect(() => { openProfile(null); showTasks(false); }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { openProfile(null); showTasks(false); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openProfile, showTasks]);
+  return (
+    <>
+      <Tasks />
+      <Profile />
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </>
+  );
+}
 
 function View() {
   const { path } = useRoute();
@@ -34,10 +56,11 @@ function View() {
         </div>
       </aside>
       <main className="main"><Page key={path} /></main>
+      <Overlays />
     </div>
   );
 }
 
 export default function App() {
-  return <Router><View /></Router>;
+  return <Router><StoreProvider><View /></StoreProvider></Router>;
 }

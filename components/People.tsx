@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { PEOPLE, POSITIONS, STEPS, type Person } from "@/lib/mock";
-import { Avatar, Path, StayChip, StepChip } from "./ui";
+import { POSITIONS, STEPS, UNIS, YEARS, benchFor, fits, lastCall, onStep, slots, stepOf, type Person } from "@/lib/mock";
+import { useStore } from "@/lib/store";
+import { Avatar, StayChip, StepChip, initials } from "./ui";
+
+type View = "lista" | "stanowiska" | "uczelnie";
+
+/** 1 osoba, 2–4 osoby (bez 12–14), reszta osób. */
+const osob = (n: number) => (n === 1 ? "osoba" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "osoby" : "osób");
 
 const slotLabel = (slot?: string) => {
   if (!slot) return null;
@@ -11,80 +17,159 @@ const slotLabel = (slot?: string) => {
 };
 
 export default function People() {
-  const [sel, setSel] = useState<Person | null>(null);
-  const [near, setNear] = useState(false);
-  const list = PEOPLE.filter((p) => !near || p.km <= 50);
-  const groups = [...STEPS].reverse().map((s) => ({ s, people: list.filter((p) => p.step === s.id).sort((a, b) => a.km - b.km) })).filter((g) => g.people.length);
+  const { people, openProfile, openTasks } = useStore();
+  const [view, setView] = useState<View>("stanowiska");
+  const [field, setField] = useState("");
+  const [grad, setGrad] = useState("");
+  const [dist, setDist] = useState("");
+
+  const fields = [...new Set(POSITIONS.flatMap((p) => p.fields))];
+  const list = people.filter((p) => (!field || p.field.includes(field)) && (!grad || p.grad <= +grad) && (!dist || p.km <= +dist));
+  const near = people.filter((p) => p.km <= 50).length;
 
   return (
     <>
       <div className="head">
         <div>
-          <span className="eyebrow">Następcy i kandydaci · {PEOPLE.length} osób</span>
-          <h1 className="title">Kto jest w programie</h1>
-          <p className="lead">Jedna lista zamiast arkuszy. Osoby z okolicy na górze, bo zostają dłużej.</p>
+          <span className="eyebrow">Kandydaci · {people.length} {osob(people.length)}, {near} z nich do 50 km</span>
+          <h1 className="title">Kto jest w programie i gdzie pasuje</h1>
+          <p className="lead">Jedna baza: osoby, uczelnie, konkursy i stypendia. Najpierw ludzie z okolicy, bo zostają dłużej. Klik w osobę otwiera pełny profil.</p>
         </div>
-        <div className="seg" role="group" aria-label="Filtr">
-          <button className={!near ? "on" : undefined} onClick={() => setNear(false)}>Wszyscy</button>
-          <button className={near ? "on" : undefined} onClick={() => setNear(true)}>Do 50 km</button>
+        <div className="seg" role="group" aria-label="Widok">
+          <button className={view === "stanowiska" ? "on" : undefined} onClick={() => setView("stanowiska")}>Według stanowisk</button>
+          <button className={view === "uczelnie" ? "on" : undefined} onClick={() => setView("uczelnie")}>Według uczelni</button>
+          <button className={view === "lista" ? "on" : undefined} onClick={() => setView("lista")}>Lista</button>
         </div>
       </div>
 
-      <section className="card" style={{ overflowX: "auto" }}>
-        <table className="people" style={{ minWidth: 820 }}>
-          <thead><tr><th>Osoba</th><th>Skąd</th><th>Krok</th><th>Następca na miejsce</th><th>Ostatnio</th></tr></thead>
-          <tbody>
-            {groups.map(({ s, people }) => (
-              <FragmentRows key={s.id} title={`${s.name} · ${people.length}`} people={people} onPick={setSel} />
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      {sel && (
+      {view === "stanowiska" && <Lanes people={people} onPick={openProfile} />}
+      {view === "uczelnie" && <Unis people={people} onPick={openProfile} />}
+      {view === "lista" && (
         <>
-          <div className="drawer-bg" onClick={() => setSel(null)} />
-          <aside className="drawer" aria-label="Profil">
-            <div className="drawer-h">
-              <Avatar p={sel} lg />
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                <h2 className="title" style={{ fontSize: 21 }}>{sel.name}</h2>
-                <span className="sm muted">{sel.school} · {sel.field} · {sel.year} · dyplom {sel.grad}</span>
-              </div>
-              <button className="x" onClick={() => setSel(null)} aria-label="Zamknij">×</button>
-            </div>
-            <div className="drawer-b">
-              <div className="row"><StepChip step={sel.step} /><StayChip km={sel.km} home={sel.home} />{sel.hire && <span className="chip ok">opiekun: „zatrudniłbym”</span>}</div>
-              <Path step={sel.step} />
-              <div className="box soft">
-                <span className="eyebrow">Następca na miejsce</span>
-                <b className="sm">{slotLabel(sel.slot) ?? "Jeszcze nie przypisany. Plan sukcesji podpowie pasujące miejsce."}</b>
-              </div>
-              <div className="stack" style={{ gap: 6 }}>
-                <span className="eyebrow">Historia</span>
-                <div className="hist">{sel.history.map(([d, t]) => <div key={d + t}><span className="muted">{d}</span><span>{t}</span></div>)}</div>
-              </div>
-            </div>
-          </aside>
+          <div className="filters">
+            <label className="field">Kierunek<select value={field} onChange={(e) => setField(e.target.value)}><option value="">wszystkie</option>{fields.map((f) => <option key={f}>{f}</option>)}</select></label>
+            <label className="field">Dyplom najpóźniej<select value={grad} onChange={(e) => setGrad(e.target.value)}><option value="">dowolnie</option>{YEARS.map((y) => <option key={y}>{y}</option>)}</select></label>
+            <label className="field">Dom<select value={dist} onChange={(e) => setDist(e.target.value)}><option value="">dowolnie</option><option value="20">do 20 km</option><option value="50">do 50 km</option></select></label>
+          </div>
+          <section className="card" style={{ overflowX: "auto" }}>
+            <table className="people" style={{ minWidth: 860 }}>
+              <thead><tr><th>Osoba</th><th>Skąd</th><th>Krok</th><th>Następca na miejsce</th><th>Fakty</th><th>Ostatnio</th></tr></thead>
+              <tbody>
+                {[...STEPS].reverse().map((s) => {
+                  const ps = list.filter((p) => p.step === s.id).sort((a, b) => a.km - b.km);
+                  if (!ps.length) return null;
+                  return [
+                    <tr key={s.id} className="grp"><td colSpan={6}>{s.name} · {ps.length}</td></tr>,
+                    ...ps.map((p) => (
+                      <tr key={p.id} className="p" onClick={() => openProfile(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openProfile(p.id)}>
+                        <td><div className="who"><Avatar p={p} /><div><b>{p.name}</b><span>{p.school} · {p.field} · dyplom {p.grad}</span></div></div></td>
+                        <td><StayChip km={p.km} home={p.home} /></td>
+                        <td><StepChip step={p.step} /></td>
+                        <td className="sm">{slotLabel(p.slot) ?? <span className="muted">–</span>}</td>
+                        <td>{p.hire ? <span className="chip ok">„zatrudniłbym”</span> : p.score ? <span className="chip">ocena {p.score}/5</span> : <span className="muted sm">–</span>}
+                          {openTasks.some((t) => t.person === p.id) && <span className="chip info" style={{ marginLeft: 4 }}>sprawa</span>}</td>
+                        <td className="sm"><span>{p.last}</span><br /><span className="muted xs">{p.lastWhen}</span></td>
+                      </tr>
+                    )),
+                  ];
+                })}
+              </tbody>
+            </table>
+          </section>
         </>
       )}
     </>
   );
 }
 
-function FragmentRows({ title, people, onPick }: { title: string; people: Person[]; onPick: (p: Person) => void }) {
+/** Według stanowisk: oś lat dla każdego stanowiska. ▼ zwalniane miejsce, kropka to osoba w roku dyplomu, ⏰ ostatni dzwonek. */
+function Lanes({ people, onPick }: { people: Person[]; onPick: (id: string) => void }) {
+  const all = slots(people);
   return (
-    <>
-      <tr className="grp"><td colSpan={5}>{title}</td></tr>
-      {people.map((p) => (
-        <tr key={p.id} className="p" onClick={() => onPick(p)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onPick(p)}>
-          <td><div className="who"><Avatar p={p} /><div><b>{p.name}</b><span>{p.school} · {p.field} · {p.year}</span></div></div></td>
-          <td><StayChip km={p.km} home={p.home} /></td>
-          <td><StepChip step={p.step} /></td>
-          <td className="sm">{slotLabel(p.slot) ?? <span className="muted">–</span>}</td>
-          <td className="sm"><span>{p.last}</span><br /><span className="muted xs">{p.lastWhen}</span></td>
-        </tr>
-      ))}
-    </>
+    <section className="card">
+      <div className="card-h">
+        <span className="sm muted">▼ zwalniane miejsce (zielone: ma następcę) · kropka: osoba w roku dyplomu, kolor to krok · ⏰ ostatni dzwonek na praktykę</span>
+        <div className="legend">{STEPS.map((s) => <span key={s.id}><i style={{ background: s.color }} />{s.short}</span>)}</div>
+      </div>
+      <div className="lanes">
+        <div className="lane head-row"><span />{YEARS.map((y) => <b key={y} className="sm">{y}</b>)}</div>
+        {POSITIONS.map((pos) => {
+          const ss = all.filter((s) => s.pos.id === pos.id);
+          const openSorted = ss.filter((s) => !s.person).sort((a, b) => a.year - b.year);
+          const late = openSorted.filter((s) => lastCall(s.year) < YEARS[0]).length;
+          const nextOpen = openSorted.find((s) => lastCall(s.year) >= YEARS[0]);
+          const bellY = nextOpen ? lastCall(nextOpen.year) : null;
+          const ppl = [...people.filter((p) => p.slot?.startsWith(pos.id + "-")), ...benchFor(pos, people)];
+          const bench = benchFor(pos, people).length;
+          const open = ss.filter((s) => !s.person).length;
+          return (
+            <div key={pos.id} className="lane">
+              <div className="lane-l">
+                <b className="sm">{pos.name}</b>
+                <span className="xs muted">{bench} kand. / {open} wolnych · {pos.fields.join(", ")}</span>
+              </div>
+              {YEARS.map((y) => {
+                const here = ppl.filter((p) => Math.max(p.grad, YEARS[0]) === y);
+                const sy = ss.filter((s) => s.year === y);
+                return (
+                  <div key={y} className="lane-c">
+                    <div className="marks">
+                      {sy.map((s) => <span key={s.id} className={`tri${s.person ? " ok" : ""}`} title={s.person ? `Następca: ${s.person.name}` : "Luka"}>▼</span>)}
+                      {bellY === y && <span title="Ostatni dzwonek">⏰</span>}
+                      {late > 0 && y === YEARS[0] && <span className="late-bell" title={`${late} miejsc: na praktykę za późno, rekrutacja z rynku`}>{late}× rynek</span>}
+                    </div>
+                    <div className="dots">
+                      {here.map((p) => (
+                        <button key={p.id} className={`dot${p.slot ? " assigned" : ""}`} onClick={() => onPick(p.id)} title={`${p.name} · ${stepOf(p.step).short} · ${p.home}, ${p.km} km`}
+                          style={{ background: stepOf(p.step).color, color: onStep(p.step), outline: p.km <= 50 ? undefined : "2px dashed var(--line)" }}>
+                          {initials(p.name)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+      <p className="xs muted" style={{ padding: "0 22px 16px", margin: 0 }}>Kropka z przerywaną obwódką: dom dalej niż 50 km. Obwódka ciągła: osoba już przypisana jako następca.</p>
+    </section>
+  );
+}
+
+/** Według uczelni: skąd przychodzą następcy, jaki konkurs trwa, ilu jest na każdym kroku. */
+function Unis({ people, onPick }: { people: Person[]; onPick: (id: string) => void }) {
+  return (
+    <div className="unis">
+      {Object.entries(UNIS).map(([key, u]) => {
+        const ps = people.filter((p) => p.school === key).sort((a, b) => a.km - b.km);
+        const feeds = POSITIONS.filter((pos) => ps.some((p) => fits(p, pos)));
+        const scholars = ps.filter((p) => p.step === "stypendium");
+        return (
+          <section key={key} className="card uni">
+            <div className="row"><span className="chip dark">{key}</span><span className="chip">{u.city}</span><span className="spacer" /><span className="chip info">{u.status}</span></div>
+            <h3 className="h2">{u.name}</h3>
+            <div className="box soft">
+              <span className="eyebrow">{key === "Liceum" ? "Spotkanie w szkole" : "Konkurs projektowy"} · {u.when}</span>
+              <b className="sm">{u.contest}</b>
+              <span className="xs muted">{key === "Liceum" ? `Organizacja: ${u.lead}` : `Najlepszych wskazuje: ${u.lead}`}</span>
+            </div>
+            <div className="funnel">
+              {STEPS.slice(0, 4).map((s) => {
+                const n = ps.filter((p) => p.step === s.id).length;
+                return <div key={s.id}><b style={{ color: n ? undefined : "var(--ink-3)" }}>{n}</b><span className="xs muted">{s.short}</span><i style={{ background: s.color, opacity: n ? 1 : 0.25 }} /></div>;
+              })}
+            </div>
+            <div className="row" style={{ gap: 4 }}>
+              {ps.map((p) => <button key={p.id} className="plain" onClick={() => onPick(p.id)} title={`${p.name} · ${p.home}, ${p.km} km`}><Avatar p={p} /></button>)}
+              {!ps.length && <span className="sm muted">Nikogo jeszcze z tej uczelni.</span>}
+            </div>
+            <span className="xs muted">Zasila: {feeds.map((f) => f.name.toLowerCase()).join(", ") || "–"}</span>
+            {scholars.length > 0 && <span className="xs">Stypendia: {scholars.map((s) => s.name).join(", ")}</span>}
+          </section>
+        );
+      })}
+    </div>
   );
 }

@@ -1,13 +1,13 @@
 "use client";
 
 import { A, useRoute } from "@/lib/router";
-import { IconCoins, IconGrid, IconInbox, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
+import { useStore } from "@/lib/store";
+import { IconCoins, IconGrid, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
 
 const MAIN = [
-  ["/", "Plan sukcesji", IconGrid, 0],
-  ["/tydzien", "Ten tydzień", IconInbox, 5],
-  ["/nastepcy", "Następcy", IconUsers, 0],
-  ["/program", "Program i koszty", IconCoins, 0],
+  ["/", "Plan sukcesji", IconGrid],
+  ["/kandydaci", "Kandydaci", IconUsers],
+  ["/program", "Program i koszty", IconCoins],
 ] as const;
 
 const EXTERNAL = [
@@ -19,13 +19,14 @@ const EXTERNAL = [
 
 export default function Nav() {
   const { path } = useRoute();
+  const { openTasks } = useStore();
   return (
     <>
       <nav className="nav" aria-label="Panel kadr">
         <span className="nav-h">Kadry i Zarząd</span>
-        {MAIN.map(([href, label, Icon, badge]) => (
+        {MAIN.map(([href, label, Icon]) => (
           <A key={href} href={href} className={path === href ? "on" : undefined} aria-current={path === href ? "page" : undefined}>
-            <Icon />{label}{badge ? <span className="badge">{badge}</span> : null}
+            <Icon />{label}{href === "/" && openTasks.length ? <span className="badge" title="Sprawy do wysłania">{openTasks.length}</span> : null}
           </A>
         ))}
       </nav>

@@ -18,10 +18,9 @@ Nawigacja działa po `#` (np. `/#/tydzien`), więc całość to jedna strona.
 
 | Ścieżka | Co pokazuje |
 | --- | --- |
-| `#/` | Plan sukcesji 2027–2034: stanowiska × lata, następca albo luka; klik w lukę → kandydaci z okolicy i oferta praktyki jednym kliknięciem |
-| `#/tydzien` | Ten tydzień: 5 spraw z gotową wiadomością SMS lub e-mail |
-| `#/nastepcy` | Jedna lista osób w programie, najpierw z okolicy |
-| `#/program` | Pilot 2027, kosztorys ok. 302 tys. zł/rok, symulacja (koszt jednego inżyniera), KPI, odpowiedzi na pytania jury |
+| `#/` | Plan sukcesji 2027–2034: pasek odejść na rok, stanowiska × lata (następca albo luka), ★ stanowiska priorytetowe, „kandydaci / miejsca”, ⏰ ostatni dzwonek na praktykę, licznik spraw. Klik w lukę: mistrz, kandydaci z okolicy, oferta praktyki i „Gdzie szukać” (mapa regionu: gdzie studiują / skąd pochodzą). „Sprawy do wysłania” to lista gotowych wiadomości pogrupowana po stanowiskach. |
+| `#/kandydaci` | Jedna baza: według stanowisk (oś lat), według uczelni (konkurs, prowadzący, kroki, stypendia) i lista z filtrami; pełny profil z edycją, notatkami i ręczną zmianą kroku |
+| `#/program` | Pilot 2027, kosztorys (z kosztem priorytetów), symulacja kosztu jednego inżyniera, KPI, odpowiedzi na pytania jury |
 
 **Widoki zewnętrzne (telefon)**
 

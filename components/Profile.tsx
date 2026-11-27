@@ -1,0 +1,114 @@
+"use client";
+
+import { useState } from "react";
+import { CITIES, POSITIONS, STEPS, UNIS, fits, stay, type Step } from "@/lib/mock";
+import { useStore } from "@/lib/store";
+import { Avatar, Path, StayChip, StepChip } from "./ui";
+
+const slotLabel = (slot?: string) => {
+  if (!slot) return null;
+  const [pos, year] = slot.split("-");
+  return `${POSITIONS.find((p) => p.id === pos)?.name}, ${year}`;
+};
+
+/** Pełny profil osoby w szufladzie: fakty, edycja, notatki, ręczna zmiana kroku. */
+export default function Profile() {
+  const { profile, openProfile, people, updatePerson, tasks, done, say, showTasks } = useStore();
+  const [edit, setEdit] = useState(false);
+  const [note, setNote] = useState("");
+  const p = people.find((x) => x.id === profile);
+  if (!p) return null;
+  const close = () => { openProfile(null); setEdit(false); };
+  const fitsTo = POSITIONS.filter((pos) => fits(p, pos));
+  const open = tasks.filter((t) => t.person === p.id && !done.has(t.id));
+
+  return (
+    <>
+      <div className="drawer-bg" onClick={close} style={{ zIndex: 50 }} />
+      <aside className="drawer" aria-label="Profil" style={{ zIndex: 51 }}>
+        <div className="drawer-h">
+          <Avatar p={p} lg />
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
+            <h2 className="title" style={{ fontSize: 21 }}>{p.name}</h2>
+            <span className="sm muted">{p.school} · {p.field} · {p.year} · dyplom {p.grad}</span>
+          </div>
+          <button className="x" onClick={close} aria-label="Zamknij">×</button>
+        </div>
+        <div className="drawer-b">
+          <div className="row">
+            <StepChip step={p.step} />
+            <StayChip km={p.km} home={p.home} />
+            {p.hire && <span className="chip ok">opiekun: „zatrudniłbym”</span>}
+            {p.score && <span className="chip">ocena {p.score}/5</span>}
+          </div>
+          <Path step={p.step} />
+
+          <div className="box soft">
+            <span className="eyebrow">Następca na miejsce</span>
+            <b className="sm">{slotLabel(p.slot) ?? "Jeszcze nieprzypisany."}</b>
+            <span className="xs muted">Kierunkiem pasuje do: {fitsTo.map((x) => x.name.toLowerCase()).join(", ") || "żadnego stanowiska inżynierskiego"}.</span>
+          </div>
+
+          {open.length > 0 && (
+            <button className="box gapbox" onClick={() => { close(); showTasks(open[0].pos); }}>
+              <span className="eyebrow" style={{ color: "var(--gap)" }}>{open.length} {open.length === 1 ? "otwarta sprawa" : "otwarte sprawy"}</span>
+              <span className="sm">{open[0].action}: {open[0].due}</span>
+            </button>
+          )}
+
+          <div className="box">
+            <div className="row"><span className="eyebrow">Krok w programie</span><span className="spacer" /><span className="xs muted">ręczna poprawka</span></div>
+            <div className="seg" role="group" aria-label="Krok">
+              {STEPS.map((s) => (
+                <button key={s.id} className={p.step === s.id ? "on" : undefined}
+                  onClick={() => { updatePerson(p.id, { step: s.id as Step, history: [["dziś", `Zmiana kroku: ${s.name}`], ...p.history] }); say(`${p.name}: ${s.name.toLowerCase()}`); }}>
+                  {s.short}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="box">
+            <div className="row"><span className="eyebrow">Dane</span><span className="spacer" /><button className="link" onClick={() => setEdit(!edit)}>{edit ? "Gotowe" : "Edytuj"}</button></div>
+            {edit ? (
+              <div className="form2">
+                <label className="field">Imię i nazwisko<input value={p.name} onChange={(e) => updatePerson(p.id, { name: e.target.value })} /></label>
+                <label className="field">Uczelnia
+                  <select value={p.school} onChange={(e) => updatePerson(p.id, { school: e.target.value })}>{Object.keys(UNIS).map((u) => <option key={u}>{u}</option>)}</select>
+                </label>
+                <label className="field">Kierunek<input value={p.field} onChange={(e) => updatePerson(p.id, { field: e.target.value })} /></label>
+                <label className="field">Rok dyplomu<input type="number" value={p.grad} onChange={(e) => updatePerson(p.id, { grad: +e.target.value })} /></label>
+                <label className="field">Miejscowość rodzinna
+                  <select value={p.home} onChange={(e) => updatePerson(p.id, { home: e.target.value })}>{Object.keys(CITIES).map((c) => <option key={c}>{c}</option>)}</select>
+                </label>
+                <label className="field">Dojazd do zakładu (km)<input type="number" value={p.km} onChange={(e) => updatePerson(p.id, { km: +e.target.value })} /></label>
+                <label className="field" style={{ gridColumn: "1 / -1" }}>E-mail<input type="email" value={p.email ?? ""} onChange={(e) => updatePerson(p.id, { email: e.target.value })} /></label>
+              </div>
+            ) : (
+              <dl className="facts">
+                <dt>Skąd</dt><dd>{p.home}, {p.km} km do zakładu ({stay(p.km).label})</dd>
+                <dt>Uczelnia</dt><dd>{UNIS[p.school]?.name ?? p.school}</dd>
+                <dt>Dyplom</dt><dd>{p.grad}</dd>
+                <dt>E-mail</dt><dd>{p.email || "–"}</dd>
+              </dl>
+            )}
+          </div>
+
+          <div className="box">
+            <span className="eyebrow">Notatki</span>
+            {(p.notes ?? []).map((n, i) => <span key={i} className="sm note-li">{n}</span>)}
+            <form className="row" onSubmit={(e) => { e.preventDefault(); if (!note.trim()) return; updatePerson(p.id, { notes: [note.trim(), ...(p.notes ?? [])] }); setNote(""); }}>
+              <input className="inp" value={note} onChange={(e) => setNote(e.target.value)} placeholder="np. po rozmowie: chce wrócić na lato" aria-label="Nowa notatka" />
+              <button className="btn small">Dodaj</button>
+            </form>
+          </div>
+
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="eyebrow">Historia</span>
+            <div className="hist">{p.history.map(([d, t], i) => <div key={i}><span className="muted">{d}</span><span>{t}</span></div>)}</div>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
