@@ -9,7 +9,7 @@ const GAP = slots().filter((s) => !s.person && s.year >= 2029).length;
 
 const QA: [string, string][] = [
   ["Ile kosztuje jeden inżynier, który zdał egzamin wewnętrzny?",
-    "Ok. 87 tys. zł: 302 tys. zł rocznie podzielone przez ok. 3,5 etatu, które program daje co roku w stanie ustalonym (10 praktyk → 4 stypendia → 3–4 etaty). Konwersje to założenie: kalibrujemy je po pierwszym roku na własnych danych."],
+    "Ok. 88 tys. zł: 308 tys. zł rocznie podzielone przez ok. 3,5 etatu, które program daje co roku w stanie ustalonym (10 praktyk → 4 stypendia → 3–4 etaty). Konwersje to założenie: kalibrujemy je po pierwszym roku na własnych danych."],
   ["Co, jeśli w roku 1 nikt nie podpisze stypendium?",
     "Nie wydajemy 60 tys. zł na stypendia, a praktykanci zostają w planie jako następcy. W roku 2 dajemy ofertę także magistrantom i skracamy umowę do roku. KPI roku 1 to lejek (konkurs, praktyki, oceny), nie etaty."],
   ["Czym to się różni od ATS-a albo Excela?",
@@ -28,7 +28,7 @@ export default function Costs() {
   const [interns, setInterns] = useState(10);
   const [schol, setSchol] = useState(4);
   const s = Math.min(schol, interns);
-  const fixed = 24000 + 14000 + 10000 + 15000 + prioCost;
+  const fixed = 24000 + 14000 + 10000 + 15000 + 6000 + prioCost;
   const cost = fixed + interns * 12000 + Math.round(interns / 2) * 4800 + interns * 600 + s * 15000 + Math.round(interns * 0.8) * 3600;
   const hires = s * 0.75 + (interns - s) * 0.08;
   const perHire = hires ? cost / hires : 0;

@@ -11,6 +11,36 @@ import YearView from "./YearView";
 const IconYear = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h10M4 17h6" /><circle cx="18" cy="16" r="3" /></svg>);
 const IconTable = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 4v16" /></svg>);
 
+const lata = (n: number) => (n === 1 ? "rok" : n >= 2 && n <= 4 ? "lata" : "lat");
+
+/** Zakładka w czasie: ile lat następca pracuje z mistrzem, zanim miejsce się zwolni. */
+function Overlap({ year, people, free }: { year: number; people: Person[]; free: number }) {
+  const y0 = 2026;
+  const cols = Array.from({ length: year - y0 + 1 }, (_, i) => y0 + i);
+  const col = (y: number) => Math.max(y, y0) - y0 + 1;
+  return (
+    <div className="ovl-t" style={{ gridTemplateColumns: `104px repeat(${cols.length}, minmax(0, 1fr))` }}>
+      <span />
+      {cols.map((y) => <span key={y} className={`ovl-y${y === year ? " out" : ""}`}>{y}</span>)}
+      {people.map((p) => {
+        const n = Math.max(0, year - Math.max(p.grad, y0 + 1));
+        return [
+          <span key={p.id + "l"} className="ovl-l">{p.name.split(" ")[0]}<small className={n >= 1 ? "okc" : "gapc"}>{n ? `${n} ${lata(n)} z mistrzem` : "bez zakładki"}</small></span>,
+          p.grad > y0 && <i key={p.id + "s"} className="ovl-bar study" style={{ gridColumn: `${col(y0) + 1} / ${col(Math.min(p.grad, year)) + 1}` }}title="studia" />,
+          n > 0 && <i key={p.id + "w"} className="ovl-bar work" style={{ gridColumn: `${col(year - n) + 1} / ${col(year) + 1}` }}title="wspólna praca z mistrzem" />,
+          <i key={p.id + "o"} className="ovl-bar out" style={{ gridColumn: `${col(year) + 1} / ${col(year) + 2}` }}title="odejście ze stanowiska" />,
+        ];
+      })}
+      {free > 0 && [
+        <span key="fl" className="ovl-l">Wolne<small className="gapc">start najpóźniej {Math.max(year - 2, y0 + 1)}</small></span>,
+        <i key="fw" className="ovl-bar win" style={{ gridColumn: `${col(Math.max(year - 2, y0 + 1)) + 1} / ${col(year) + 1}` }}title="okno na wspólną pracę" />,
+      ]}
+      <span className="ovl-leg xs"><span><i className="study" />studia</span><span><i className="work" />wspólna praca z mistrzem</span>{free > 0 && <span><i className="win" />okno na start</span>}<span><i className="out" />odejście</span></span>
+      <span className="ovl-note xs muted">Cel: następca pracuje z mistrzem 1–2 lata, zanim stanowisko się zwolni. Gdy to się nie da, mistrz uczy na praktyce i podczas stypendium.</span>
+    </div>
+  );
+}
+
 export default function SuccessionPlan() {
   const { people, addTask, showTasks, say, tasks, done } = useStore();
   const all = useMemo(() => slots(people), [people]);
@@ -143,10 +173,11 @@ export default function SuccessionPlan() {
                 <div className="okc"><b>{selSlots.length - selOpen.length}</b><span>z następcą</span></div>
                 <div className="gapc"><b>{selOpen.length}</b><span>wolne</span></div>
               </div>
-              <div className="box soft">
-                <span className="eyebrow">Mistrz</span>
+              <div className="box soft ovl">
+                <span className="eyebrow">Mistrz i wspólna praca</span>
                 {selPos.master ? <span className="sm"><b>{selPos.master.name}</b>, {selPos.master.years} lat stażu · {selPos.master.role}{selPos.master.confirmed ? "" : " · do potwierdzenia"}</span>
                   : <span className="sm">Nikt jeszcze nie zgłosił się na mistrza. Zapytaj kierownika działu.</span>}
+                <Overlap year={sel.year} people={selSlots.filter((s) => s.person).map((s) => s.person!)} free={selOpen.length} />
               </div>
               {selSlots.filter((s) => s.person).map((s) => (
                 <div key={s.id} className="stack" style={{ gap: 6 }}>
@@ -159,7 +190,7 @@ export default function SuccessionPlan() {
                   <div className="row"><span className="eyebrow gapc">Kandydaci na {selOpen.length === 1 ? "wolne miejsce" : `${selOpen.length} wolne miejsca`}</span><span className="spacer" /><span className="xs muted">{ranked.length} w programie</span></div>
                   {ranked.map((p, k) => (
                     <PersonTile key={p.id} p={p} className={k === 0 ? "best" : ""}
-                      meta={`${p.school} · dyplom ${p.grad} · ${p.home}, ${p.km} km${p.hire ? " · „zatrudniłbym”" : ""}`}
+                      meta={`${p.school} · dyplom ${p.grad} · ${p.home}, ${p.km} km · ${Math.max(0, sel.year - p.grad) ? `${sel.year - p.grad} ${lata(sel.year - p.grad)} z mistrzem` : "bez zakładki"}`}
                       right={<>
                         {k === 0 && <span className="chip ok">najlepszy</span>}
                         <button className={`btn small ${hasMsg(p) ? "ghost" : "soft"}`} onClick={() => message(selOpen[0], p)}>{hasMsg(p) ? "Wiadomość gotowa" : "Przygotuj wiadomość"}</button>
