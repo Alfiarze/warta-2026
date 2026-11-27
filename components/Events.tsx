@@ -4,7 +4,8 @@ import QRCode from "qrcode";
 import { useEffect, useMemo, useState } from "react";
 import { CITIES, EVENT_TYPES, MONTHS_NOM, PLANT, TODAY, UNIS, kmBetween, shortDate, type EventType, type Guest, type Person, type WEvent } from "@/lib/mock";
 import { useStore } from "@/lib/store";
-import PolandMap from "./PolandMap";
+import { IcPin } from "./icons";
+import LiveMap, { GoogleMap, type MapMarker } from "./LiveMap";
 import { Avatar, StepChip } from "./ui";
 
 const LAYERS = {
@@ -37,8 +38,8 @@ export default function Events() {
         </div>
         <div className="row">
           <div className="seg" role="group" aria-label="Widok">
-            <button className={tab === "mapa" ? "on" : undefined} onClick={() => setTab("mapa")}>Planowanie wyjazdów</button>
-            <button className={tab === "lista" ? "on" : undefined} onClick={() => setTab("lista")}>Wydarzenia</button>
+            <button className={tab === "mapa" ? "on" : undefined} onClick={() => setTab("mapa")}>Mapa i planowanie</button>
+            <button className={tab === "lista" ? "on" : undefined} onClick={() => setTab("lista")}>Kalendarz wydarzeń</button>
           </div>
           <button className="btn" onClick={() => setForm({ city: "Wieluń", type: "region" })}>+ Zaplanuj wydarzenie</button>
         </div>
@@ -50,18 +51,14 @@ export default function Events() {
   );
 }
 
-/* ---------- Planowanie wyjazdów: mapa Polski z warstwami ---------- */
+/* ---------- Planowanie wyjazdów: prawdziwa mapa z warstwami ---------- */
 
 function Planning({ onPlan, onOpen }: { onPlan: (city: string, type: EventType) => void; onOpen: (id: string) => void }) {
   const { people, events, openProfile } = useStore();
   const [layer, setLayer] = useState<Layer>("studia");
   const [sel, setSel] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(false);
-  const [qr, setQr] = useState("");
-  useEffect(() => {
-    const base = window.location.href.split("#")[0];
-    QRCode.toDataURL(base.startsWith("http") ? `${base}#/zapis` : "https://example.com/zapis", { margin: 1, width: 260, color: { dark: "#04243e", light: "#ffffff" } }).then(setQr);
-  }, []);
+  const [view, setView] = useState<"polska" | "region">("polska");
+  const qr = useQr();
 
   const rows: Row[] = useMemo(() => Object.entries(CITIES).filter(([n]) => n !== "Trębaczew").map(([name, c]) => {
     const studying = people.filter((p) => UNIS[p.school]?.city === name && p.school !== "Liceum");
@@ -83,92 +80,114 @@ function Planning({ onPlan, onOpen }: { onPlan: (city: string, type: EventType) 
 
   const value = (r: Row) => (layer === "studia" ? r.studying.length : layer === "dom" ? r.from.length : layer === "sygnaly" ? r.sig12 : r.unis.length);
   const shown = rows.filter((r) => value(r) > 0);
-  const top = new Set([...shown].sort((a, b) => value(b) - value(a)).slice(0, 8).map((r) => r.name));
+  const top = new Set([...shown].sort((a, b) => value(b) - value(a)).slice(0, 6).map((r) => r.name));
   const cur = rows.find((r) => r.name === sel);
   const near = (r: Row) => rows.filter((o) => o !== r && kmBetween(o, r) <= 70).map((o) => `${o.name} (${kmBetween(o, r)} km)`).slice(0, 3);
+  const markers: MapMarker[] = useMemo(() => shown.map((r) => ({ key: r.name, lat: r.lat, lon: r.lon, value: value(r), color: LAYERS[layer].color, label: top.has(r.name) || r.name === sel ? r.name : undefined, on: r.name === sel })),
+    [shown.map((r) => r.name + value(r)).join(), layer, sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upcoming = events.filter((e) => e.date >= TODAY).slice(0, 3);
+  const maxScore = Math.max(...rows.map((r) => r.score), 1);
 
   return (
     <>
-      <div className="row">
-        {(Object.keys(LAYERS) as Layer[]).map((k) => (
-          <button key={k} className={`pill${k === layer ? " on" : ""}`} onClick={() => setLayer(k)} aria-pressed={k === layer}>
-            <i style={{ background: LAYERS[k].color }} />{LAYERS[k].label}
-          </button>
-        ))}
-        <span className="sm muted">{LAYERS[layer].hint}</span>
-        <span className="spacer" />
-        <div className="seg" role="group" aria-label="Zakres mapy">
-          <button className={!zoom ? "on" : undefined} onClick={() => setZoom(false)}>Polska</button>
-          <button className={zoom ? "on" : undefined} onClick={() => setZoom(true)}>Region</button>
-        </div>
-      </div>
-
-      <div className="split">
-        <section className="card pad">
-          <PolandMap zoom={zoom} label={`Mapa Polski, warstwa: ${LAYERS[layer].label}`} onPick={setSel}
-            markers={shown.map((r) => ({ key: r.name, lat: r.lat, lon: r.lon, r: 5 + 4 * Math.sqrt(value(r)), color: LAYERS[layer].color,
-              label: top.has(r.name) || r.name === sel ? `${r.name} ${value(r)}` : undefined, title: `${r.name}: ${value(r)}`, on: r.name === sel }))} />
-          <p className="xs muted" style={{ margin: "8px 0 0" }}>Wielkość koła to liczba osób lub sygnałów. Kliknij miasto, żeby zobaczyć, kogo tam mamy. Zielony okrąg: 50 km od zakładu.</p>
-        </section>
-
-        <aside className="stack" style={{ gap: 14 }}>
-          {cur ? (
-            <section className="card">
-              <div className="card-h">
-                <div><h2 className="h2">{cur.name}</h2><span className="sm muted">{cur.km} km od zakładu{cur.unis.length ? ` · ${cur.unis.join(", ")}` : ""}</span></div>
-                <button className="x" onClick={() => setSel(null)} aria-label="Zamknij">×</button>
-              </div>
-              <div className="pad stack">
-                <span className={`chip ${cur.todo.kind === "ok" ? "ok" : cur.todo.kind === "go" ? "warn" : "info"}`} style={{ whiteSpace: "normal", height: "auto", padding: "6px 10px" }}>{cur.todo.text}</span>
-                <span className="sm muted">Ostatnio: {cur.last ? `${cur.last.title}, ${shortDate(cur.last.date, true)}` : "jeszcze nas tu nie było"}</span>
-                {near(cur).length > 0 && <span className="sm muted">Przy okazji: {near(cur).join(", ")}</span>}
-                {cur.next ? <button className="btn ghost small" onClick={() => onOpen(cur.next!.id)}>Otwórz wydarzenie</button>
-                  : <button className="btn small" onClick={() => onPlan(cur.name, cur.todo.type ?? "region")}>Zaplanuj tu wydarzenie</button>}
-              </div>
-              {[...new Map([...cur.studying, ...cur.from].map((p) => [p.id, p])).values()].map((p) => (
-                <button key={p.id} className="row plain cityp" onClick={() => openProfile(p.id)}>
-                  <Avatar p={p} />
-                  <span style={{ flex: 1, minWidth: 0 }}><b className="sm">{p.name}</b><br />
-                    <span className="xs muted">{[cur.studying.includes(p) && `studiuje: ${p.school}`, cur.from.includes(p) && "pochodzi stąd"].filter(Boolean).join(" · ")}</span></span>
-                  <StepChip step={p.step} />
+      <div className="evplan">
+        <section className="card mapcard">
+          <div className="mapcard-h">
+            <div className="seg" role="group" aria-label="Warstwa mapy">
+              {(Object.keys(LAYERS) as Layer[]).map((k) => (
+                <button key={k} className={k === layer ? "on" : undefined} onClick={() => setLayer(k)} aria-pressed={k === layer}>
+                  <i className="lay-dot" style={{ background: LAYERS[k].color }} />{LAYERS[k].label}
                 </button>
               ))}
+            </div>
+            <span className="spacer" />
+            <div className="seg" role="group" aria-label="Zakres mapy">
+              <button className={view === "polska" ? "on" : undefined} onClick={() => setView("polska")}>Polska</button>
+              <button className={view === "region" ? "on" : undefined} onClick={() => setView("region")}>Region</button>
+            </div>
+          </div>
+          <div className="mapwrap">
+            <LiveMap markers={markers} onPick={setSel} view={view} />
+            <div className="maplegend">
+              <b><i style={{ background: LAYERS[layer].color }} />{LAYERS[layer].label}</b>
+              <span><i className="zone" />50 km od zakładu · koło = liczba osób</span>
+            </div>
+          </div>
+        </section>
+
+        <aside className="evside">
+          {cur ? (
+            <section className="card citycard">
+              <header className="pc-h">
+                <span className="pc-ic" style={{ ["--tone" as string]: LAYERS[layer].color }}><IcPin /></span>
+                <div className="pc-t"><span className="eyebrow">{cur.km} km od zakładu{cur.unis.length ? ` · ${cur.unis.join(", ")}` : ""}</span><h3 className="h2">{cur.name}</h3></div>
+                <button className="x" onClick={() => setSel(null)} aria-label="Zamknij">×</button>
+              </header>
+              <div className="citystats">
+                <div><b style={{ color: LAYERS.studia.color }}>{cur.studying.length}</b><span>studiuje</span></div>
+                <div><b style={{ color: LAYERS.dom.color }}>{cur.from.length}</b><span>pochodzi</span></div>
+                <div><b style={{ color: LAYERS.sygnaly.color }}>{cur.sig12}</b><span>sygnały 12 mies.</span></div>
+              </div>
+              <div className="citybody">
+                <div className={`todo ${cur.todo.kind}`}>
+                  <span className="sm"><b>{cur.todo.kind === "ok" ? "Zaplanowane" : cur.todo.kind === "go" ? "Warto jechać" : "Na razie"}</b><br />{cur.todo.text.replace(/^Zaplanowane: /, "")}</span>
+                  {cur.next ? <button className="btn small ghost" onClick={() => onOpen(cur.next!.id)}>Otwórz</button>
+                    : cur.todo.kind === "go" ? <button className="btn small" onClick={() => onPlan(cur.name, cur.todo.type ?? "region")}>Zaplanuj</button> : null}
+                </div>
+                <span className="xs muted">Ostatnio: {cur.last ? `${cur.last.title}, ${shortDate(cur.last.date, true)}` : "jeszcze nas tu nie było"}{near(cur).length ? ` · przy okazji: ${near(cur).join(", ")}` : ""}</span>
+                <div className="stack" style={{ gap: 6 }}>
+                  {[...new Map([...cur.studying, ...cur.from].map((p) => [p.id, p])).values()].map((p) => (
+                    <button key={p.id} className="mini" onClick={() => openProfile(p.id)}>
+                      <Avatar p={p} />
+                      <span className="mini-t"><b>{p.name}</b><span>{[cur.studying.includes(p) && `studiuje: ${p.school}`, cur.from.includes(p) && "pochodzi stąd"].filter(Boolean).join(" · ")}</span></span>
+                      <StepChip step={p.step} />
+                    </button>
+                  ))}
+                </div>
+                <GoogleMap q={`${cur.name}, Polska`} zoom={11} title={`Mapa Google: ${cur.name}`} />
+              </div>
             </section>
           ) : (
-            <section className="card pad stack dark-card">
-              <span className="eyebrow">Jak planować</span>
-              <p className="sm" style={{ margin: 0 }}>W roku akademickim jedź tam, gdzie studiują (prelekcja, targi, konkurs). W święta i wakacje rób spotkania tam, skąd pochodzą. Uczelnia bez kontaktów to nowe źródło kandydatów.</p>
+            <section className="card rk">
+              <div className="card-h"><div className="stack" style={{ gap: 2 }}><h2 className="h2">Gdzie jechać</h2><span className="xs muted">studiujący ×3, pochodzący ×2, sygnały, uczelnie bez kontaktów</span></div></div>
+              <ol className="rk-l">
+                {rows.slice(0, 8).map((r, i) => (
+                  <li key={r.name}>
+                    <button className="plain rk-r" onClick={() => setSel(r.name)}>
+                      <span className="rk-n">{i + 1}</span>
+                      <span className="mini-t"><b>{r.name}</b><span>{r.km} km · {r.next ? `${shortDate(r.next.date)}: ${r.next.title}` : r.todo.text}</span></span>
+                      <span className="rk-bar"><i style={{ width: `${(r.score / maxScore) * 100}%`, background: r.next ? "var(--lime)" : "var(--blue)" }} /></span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
             </section>
           )}
-          <section className="card pad stack" style={{ alignItems: "center", textAlign: "center" }}>
-            <span className="eyebrow">Ogólny kod do zapisu</span>
-            {qr && <div className="qr"><img src={qr} alt="Kod QR do zapisu" /></div>}
-            <span className="xs muted">Na plakat, ulotkę i stoisko. Każdy zapis trafia na tę mapę z miejscowością rodzinną i uczelnią.</span>
+          <section className="card qrcard">
+            {qr && <img src={qr} alt="Kod QR do zapisu" />}
+            <span className="stack" style={{ gap: 4 }}><span className="eyebrow">Ogólny kod do zapisu</span><span className="xs muted">Na plakat, ulotkę i stoisko. Każdy zapis trafia na mapę z miejscowością i uczelnią.</span></span>
           </section>
         </aside>
       </div>
 
-      <section className="card" style={{ overflowX: "auto" }}>
-        <div className="card-h"><h2 className="h2">Gdzie jechać: miasta według potencjału</h2><span className="sm muted">studiujący ×3, pochodzący ×2, sygnały, uczelnie bez kontaktów</span></div>
-        <table className="people" style={{ minWidth: 900 }}>
-          <thead><tr><th>Miasto</th><th>Studiują</th><th>Pochodzą</th><th>Sygnały 12 mies.</th><th>Uczelnie</th><th>Co zrobić</th><th /></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.name} className="p" onClick={() => setSel(r.name)}>
-                <td><b>{r.name}</b><br /><span className="xs muted">{r.km} km{r.last ? ` · byliśmy ${shortDate(r.last.date, true)}` : ""}</span></td>
-                <td>{r.studying.length || "–"}</td><td>{r.from.length || "–"}</td><td>{r.sig12 || "–"}</td><td>{r.unis.join(", ") || "–"}</td>
-                <td className="sm" style={{ maxWidth: 320 }}>{r.todo.text}{near(r).length > 0 && <><br /><span className="xs muted">Przy okazji: {near(r).join(", ")}</span></>}</td>
-                <td onClick={(e) => e.stopPropagation()}>{r.next ? <button className="btn small ghost" onClick={() => onOpen(r.next!.id)}>Wydarzenie</button> : <button className="btn small" onClick={() => onPlan(r.name, r.todo.type ?? "region")}>Zaplanuj</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <section className="stack" style={{ gap: 10 }}>
+        <div className="row"><span className="eyebrow">Najbliższe wydarzenia</span></div>
+        <div className="evgrid">{upcoming.map((e) => <EventCard key={e.id} e={e} onOpen={onOpen} />)}</div>
       </section>
     </>
   );
 }
 
-/* ---------- Lista wydarzeń ---------- */
+function useQr() {
+  const [qr, setQr] = useState("");
+  useEffect(() => {
+    const base = window.location.href.split("#")[0];
+    QRCode.toDataURL(base.startsWith("http") ? `${base}#/zapis` : "https://example.com/zapis", { margin: 1, width: 240, color: { dark: "#04243e", light: "#ffffff" } }).then(setQr);
+  }, []);
+  return qr;
+}
+
+/* ---------- Kalendarz wydarzeń ---------- */
 
 function List({ onOpen }: { onOpen: (id: string) => void }) {
   const { events } = useStore();
@@ -177,50 +196,55 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
   const months = new Map<string, WEvent[]>();
   for (const e of next) months.set(e.date.slice(0, 7), [...(months.get(e.date.slice(0, 7)) ?? []), e]);
   return (
-    <div className="stack" style={{ gap: 18 }}>
+    <div className="stack" style={{ gap: 20 }}>
+      <div className="evtypes">
+        {(Object.keys(EVENT_TYPES) as EventType[]).map((k) => <span key={k} className="chip"><i style={{ background: EVENT_TYPES[k].color }} />{EVENT_TYPES[k].label}</span>)}
+      </div>
       {[...months.entries()].map(([k, evs]) => (
-        <section key={k} className="stack" style={{ gap: 8 }}>
+        <section key={k} className="stack" style={{ gap: 10 }}>
           <span className="eyebrow">{MONTHS_NOM[+k.slice(5, 7) - 1]} {k.slice(0, 4)}</span>
-          {evs.map((e) => <EventCard key={e.id} e={e} onOpen={onOpen} />)}
+          <div className="evgrid">{evs.map((e) => <EventCard key={e.id} e={e} onOpen={onOpen} />)}</div>
         </section>
       ))}
-      <details>
+      <details className="evpast">
         <summary className="link">Zakończone · {past.length}</summary>
-        <div className="stack" style={{ marginTop: 10, gap: 8 }}>{past.map((e) => <EventCard key={e.id} e={e} onOpen={onOpen} />)}</div>
+        <div className="evgrid" style={{ marginTop: 10 }}>{past.map((e) => <EventCard key={e.id} e={e} onOpen={onOpen} />)}</div>
       </details>
     </div>
   );
 }
 
 function EventCard({ e, onOpen }: { e: WEvent; onOpen: (id: string) => void }) {
+  const { people } = useStore();
   const t = EVENT_TYPES[e.type];
-  const going = e.guests.filter((g) => g.status === "going").length;
-  const [, m, d] = e.date.split("-");
+  const going = e.guests.filter((g) => g.status === "going");
+  const n = e.attended ?? going.length;
+  const past = e.date < TODAY;
   return (
-    <button className="card evcard" onClick={() => onOpen(e.id)}>
-      <span className="datebox" style={{ background: t.color, color: t.ink }}><b>{d}</b><span>{shortDate(e.date).split(" ")[1]}</span></span>
-      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4, textAlign: "left" }}>
-        <span className="row" style={{ gap: 6 }}><span className="chip">{t.label}</span><span className="chip info">{t.effect}</span></span>
+    <button className={`card evc${past ? " past" : ""}`} onClick={() => onOpen(e.id)} style={{ ["--tone" as string]: t.color }}>
+      <span className="datebox" style={{ background: t.color, color: t.ink }}><b>{e.date.slice(8)}</b><span>{shortDate(e.date).split(" ")[1]}</span></span>
+      <span className="evc-t">
+        <span className="evc-type">{t.label}</span>
         <b>{e.title}</b>
-        <span className="sm muted">{e.city} · {kmBetween(CITIES[e.city] ?? PLANT, PLANT)} km od zakładu{m ? "" : ""}</span>
+        <span className="xs muted">{e.city} · {kmBetween(CITIES[e.city] ?? PLANT, PLANT)} km od zakładu</span>
+        <span className="evc-f">
+          <span className="faces">{going.slice(0, 4).map((g) => { const p = people.find((x) => x.id === g.person); return p ? <Avatar key={g.person} p={p} /> : null; })}</span>
+          <span className="xs"><b>{n}</b>{e.capacity && !e.attended ? ` z ${e.capacity}` : ""} {e.attended ? "uczestników" : "zapisanych"}</span>
+        </span>
+        {e.capacity && !e.attended ? <span className="capbar"><i style={{ width: `${Math.min(n / e.capacity, 1) * 100}%`, background: t.color }} /></span> : null}
       </span>
-      <span className="evcard-n"><b>{e.attended ?? going}{e.capacity && !e.attended ? `/${e.capacity}` : ""}</b><span className="xs muted">{e.attended ? "uczestników" : "zapisanych"}</span></span>
     </button>
   );
 }
 
-/* ---------- Szczegóły wydarzenia: goście, obecność, kod QR ---------- */
+/* ---------- Szczegóły wydarzenia: mapa, goście, obecność, kod QR ---------- */
 
 const ST: Record<Guest["status"], [string, string]> = { going: ["zapisany", "ok"], waiting: ["zaproszony", ""], declined: ["odmówił", "gap"] };
 
 function EventDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const { events, people, setGuest, togglePresent, openProfile, say } = useStore();
   const e = events.find((x) => x.id === id);
-  const [qr, setQr] = useState("");
-  useEffect(() => {
-    const base = window.location.href.split("#")[0];
-    QRCode.toDataURL(base.startsWith("http") ? `${base}#/zapis` : "https://example.com/zapis", { margin: 1, width: 240, color: { dark: "#04243e", light: "#ffffff" } }).then(setQr);
-  }, [id]);
+  const qr = useQr();
   if (!e) return null;
   const t = EVENT_TYPES[e.type];
   const inList = new Set(e.guests.map((g) => g.person));
@@ -229,6 +253,8 @@ function EventDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       : e.type === "uczelnia" || e.type === "konkurs" ? UNIS[p.school]?.city === e.city : e.type === "szkola" ? p.school === "Liceum"
         : e.type === "praktyki" ? p.step === "projekt" : p.step === "pula"));
   const past = e.date < TODAY;
+  const going = e.guests.filter((g) => g.status === "going").length;
+  const where = e.city === "Trębaczew" ? "Cementownia Warta, Trębaczew" : `${e.city}, Polska`;
 
   return (
     <>
@@ -239,39 +265,47 @@ function EventDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
             <span className="eyebrow">{t.label} · {e.city}</span>
             <h2 className="title" style={{ fontSize: 21 }}>{e.title}</h2>
-            <span className="sm muted">{shortDate(e.date, true)} · {t.effect}</span>
+            <span className="sm muted">{shortDate(e.date, true)} · {kmBetween(CITIES[e.city] ?? PLANT, PLANT)} km od zakładu · {t.effect}</span>
           </div>
           <button className="x" onClick={onClose} aria-label="Zamknij">×</button>
         </div>
         <div className="drawer-b">
+          <GoogleMap q={where} zoom={e.city === "Trębaczew" ? 14 : 12} title={`Mapa Google: ${e.city}`} />
           {past && e.attended ? (
             <div className="box soft"><span className="sm">Wydarzenie zakończone: {e.attended} uczestników. Zapisy kodem QR trafiły do bazy razem z miejscowością.</span></div>
           ) : (
             <>
               <div className="evtop">
-                <div className="stack" style={{ gap: 6, flex: 1 }}>
+                <div className="stack" style={{ gap: 8, flex: 1 }}>
+                  {e.capacity && (
+                    <div className="stack" style={{ gap: 4 }}>
+                      <span className="sm"><b>{going}</b> z {e.capacity} miejsc zajętych</span>
+                      <span className="capbar"><i style={{ width: `${Math.min(going / e.capacity, 1) * 100}%`, background: t.color }} /></span>
+                    </div>
+                  )}
                   {e.gains.map((g) => <span key={g} className="sm check-li">{g}</span>)}
-                  {e.capacity && <span className="sm muted">{e.guests.filter((g) => g.status === "going").length} z {e.capacity} miejsc zajętych</span>}
                 </div>
                 {qr && <div className="qr small"><img src={qr} alt="Kod QR do zapisu na wydarzenie" /><span className="xs muted">zapis na wydarzenie</span></div>}
               </div>
               <div className="row">
-                <span className="eyebrow">Goście · {e.guests.length}</span><span className="spacer" />
-                {target.length > 0 && <button className="btn small" onClick={() => { target.forEach((p) => setGuest(e.id, p.id, "waiting")); say(`Zaproszono ${target.length}: grupa docelowa`); }}>Zaproś grupę docelową ({target.length})</button>}
+                <span className="eyebrow">Goście</span><span className="pc-n">{e.guests.length}</span><span className="spacer" />
+                {target.length > 0 && <button className="btn small soft" onClick={() => { target.forEach((p) => setGuest(e.id, p.id, "waiting")); say(`Zaproszono ${target.length}: grupa docelowa`); }}>+ Zaproś grupę docelową ({target.length})</button>}
               </div>
-              {e.guests.map((g) => {
-                const p = people.find((x) => x.id === g.person);
-                if (!p) return null;
-                return (
-                  <div key={g.person} className="guest">
-                    <button className="plain" onClick={() => openProfile(p.id)}><Avatar p={p} /></button>
-                    <div className="cand-n"><b>{p.name}</b><span className="xs muted">{p.school} · {p.home}, {p.km} km</span></div>
-                    {g.present ? <span className="chip lime">obecny ✓</span> : <span className={`chip ${ST[g.status][1]}`}>{ST[g.status][0]}</span>}
-                    {g.status === "waiting" && !g.present && <button className="btn small ghost" onClick={() => setGuest(e.id, p.id, "going")}>Potwierdził</button>}
-                    {g.status !== "declined" && <button className={`btn small${g.present ? " ghost" : ""}`} onClick={() => { togglePresent(e.id, p.id); if (!g.present) say(`${p.name}: obecność zapisana`); }}>{g.present ? "Cofnij" : "Obecny"}</button>}
-                  </div>
-                );
-              })}
+              <div className="stack" style={{ gap: 6 }}>
+                {e.guests.map((g) => {
+                  const p = people.find((x) => x.id === g.person);
+                  if (!p) return null;
+                  return (
+                    <div key={g.person} className={`grow${g.present ? " here" : ""}`}>
+                      <button className="plain" onClick={() => openProfile(p.id)} aria-label={`Profil: ${p.name}`}><Avatar p={p} /></button>
+                      <span className="mini-t"><b>{p.name}</b><span>{p.school} · {p.home}, {p.km} km</span></span>
+                      {g.present ? <span className="chip lime">obecny ✓</span> : <span className={`chip ${ST[g.status][1]}`}>{ST[g.status][0]}</span>}
+                      {g.status === "waiting" && !g.present && <button className="btn small ghost" onClick={() => setGuest(e.id, p.id, "going")}>Potwierdził</button>}
+                      {g.status !== "declined" && <button className={`btn small${g.present ? " ghost" : ""}`} onClick={() => { togglePresent(e.id, p.id); if (!g.present) say(`${p.name}: obecność zapisana`); }}>{g.present ? "Cofnij" : "Obecny"}</button>}
+                    </div>
+                  );
+                })}
+              </div>
               {e.guests.length === 0 && <p className="sm muted">Nikt jeszcze się nie zapisał. Pokaż kod QR albo zaproś grupę docelową.</p>}
             </>
           )}
