@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { STAGE4, YEARS, cohort, fits, rankFor, readyBy, type Person, type Slot } from "@/lib/mock";
+import { LEVEL, STAGE4, YEARS, cohort, fits, rankFor, readyBy, type Person, type Slot } from "@/lib/mock";
 import { useStore } from "@/lib/store";
-import { Avatar, Level } from "./ui";
+import PersonTile from "./PersonTile";
+import StepTabs from "./StepTabs";
 
 /** Zmiana stanu z animacją (View Transitions), jeśli przeglądarka ją obsługuje. */
 function animate(fn: () => void) {
@@ -13,42 +14,66 @@ function animate(fn: () => void) {
   else fn();
 }
 
-function PersonCard({ p, tag, onPick, action }: { p: Person; tag?: React.ReactNode; onPick: () => void; action?: React.ReactNode }) {
+/** Wynik dopasowania osoby do miejsca (poglądowo): etap, ocena opiekuna, odległość od zakładu. */
+const score = (p: Person, s: Slot) => Math.min(99, 48 + LEVEL[p.step] * 10 + (p.hire ? 10 : 0) + (p.km <= 20 ? 10 : p.km <= 50 ? 5 : 0) + (p.slot === s.id ? 8 : 0));
+
+/** Licznik, który nabija się od zera do wyniku (z opóźnieniem dla kolejnych wierszy). */
+function CountUp({ to, delay }: { to: number; delay: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const t0 = performance.now() + delay;
+    const tick = (t: number) => {
+      const k = Math.min(Math.max((t - t0) / 900, 0), 1);
+      setV(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to, delay]);
+  return <>{v}%</>;
+}
+
+/** Sylwetka: zapotrzebowanie na osobę na stanowisku (bez danych odchodzącego). */
+function Silhouette({ ok }: { ok: boolean }) {
   return (
-    <div className="pcard" style={{ viewTransitionName: `vt-${p.id}` }}>
-      <button className="plain" onClick={onPick}><Avatar p={p} /></button>
-      <span className="cand-n"><b className="sm">{p.name}</b><span className="xs muted">{p.school} · {p.field} · {p.home}, {p.km} km</span></span>
-      {tag}
-      <Level step={p.step} label={false} />
-      {action}
+    <span className={`sil${ok ? " ok" : ""}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4" /><path d="M4.5 21c.7-4.3 3.7-6.8 7.5-6.8s6.8 2.5 7.5 6.8z" /></svg>
+    </span>
+  );
+}
+
+function SlotTile({ s }: { s: Slot }) {
+  return (
+    <div className={`ptile slot${s.person ? " filled" : ""}`} style={{ viewTransitionName: `vt-s-${s.id}` }}>
+      <Silhouette ok={!!s.person} />
+      <span className="cand-n">
+        <b className="sm">{s.pos.name}</b>
+        <span className="xs muted">{s.pos.dept}{s.pos.master ? ` · uczy ${s.pos.master.name}, ${s.pos.master.years} lat stażu` : " · mistrz do wskazania"}</span>
+      </span>
+      <span className={`chip ${s.person ? "ok" : "gap"}`}>{s.person ? "ma następcę" : "wolne"}</span>
     </div>
   );
 }
 
-function SlotCard({ s }: { s: Slot }) {
-  return (
-    <div className={`scard${s.person ? " ok" : ""}`} style={{ viewTransitionName: `vt-s-${s.id}` }}>
-      <span className="scard-ico" aria-hidden="true">{s.person ? "✓" : "!"}</span>
-      <span className="cand-n"><b className="sm">{s.pos.name}</b><span className="xs muted">{s.pos.dept}{s.pos.master ? ` · mistrz: ${s.pos.master.name}, ${s.pos.master.years} lat` : ""}</span></span>
-    </div>
-  );
-}
-
-/** Widok roku: kto odchodzi i kto może go zastąpić, z dopasowaniem do stanowisk. */
+/** Widok roku: kto odchodzi i kto może go zastąpić, z animowanym dopasowaniem do stanowisk. */
 export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (pos: string, year: number) => void }) {
-  const { people, openProfile, updatePerson, say } = useStore();
+  const { people, updatePerson, say } = useStore();
   const [year, setYear] = useState(2030);
   const [matched, setMatched] = useState(false);
-  const [openStage, setOpenStage] = useState<number | null>(4);
+  const [stage, setStage] = useState<string | null>(null);
 
-  const out = slots.filter((s) => s.year === year).sort((a, b) => a.pos.name.localeCompare(b.pos.name));
+  const out = slots.filter((s) => s.year === year).sort((a, b) => Number(!!b.person) - Number(!!a.person) || a.pos.name.localeCompare(b.pos.name));
   const outIds = new Set(out.map((s) => s.id));
   const cands = people.filter((p) => (p.slot ? outIds.has(p.slot) : p.grad <= year && out.some((s) => fits(p, s.pos))));
-  const ready = cands.filter((p) => readyBy(p, year));
   const stageOf = (p: Person) => (readyBy(p, year) ? 4 : STAGE4.find((s) => s.step === p.step)?.n ?? 0);
-  const pool = cands.filter((p) => stageOf(p) === 0);
+  const steps = [
+    { key: "0", n: 0, label: "Kontakt" }, ...STAGE4.slice(0, 3).map((s) => ({ key: String(s.n), n: s.n, label: s.name })), { key: "4", n: 4, label: "Gotowi" },
+  ].map((s) => ({ ...s, count: cands.filter((p) => stageOf(p) === s.n).length }));
+  const cur = stage ?? [...steps].reverse().find((s) => s.count)?.key ?? "0";
+  const list = cands.filter((p) => String(stageOf(p)) === cur);
+  const ready = cands.filter((p) => readyBy(p, year)).length;
 
-  // Dopasowanie: następca przypisany albo najlepszy wolny kandydat jako propozycja.
   const used = new Set<string>();
   const pairs = out.map((s) => {
     if (s.person) { used.add(s.person.id); return { s, p: s.person, kind: "ok" as const }; }
@@ -56,7 +81,7 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
     if (best) { used.add(best.id); return { s, p: best, kind: "prop" as const }; }
     return { s, p: undefined, kind: "gap" as const };
   });
-  const rest = cands.filter((p) => !used.has(p.id));
+  const filledN = pairs.filter((x) => x.p).length;
 
   const assign = (s: Slot, p: Person) => {
     updatePerson(p.id, { slot: s.id, history: [["dziś", `Przypisany jako następca: ${s.pos.name}, ${s.year}`], ...p.history] });
@@ -69,7 +94,7 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
         {YEARS.map((y) => {
           const n = slots.filter((s) => s.year === y).length;
           return (
-            <button key={y} role="tab" aria-selected={y === year} className={`yv-y${y === year ? " on" : ""}`} onClick={() => { setYear(y); setMatched(false); }}>
+            <button key={y} role="tab" aria-selected={y === year} className={`yv-y${y === year ? " on" : ""}`} onClick={() => { setYear(y); setMatched(false); setStage(null); }}>
               <b>{y}</b><span className="xs">{n ? `odchodzi ${n}` : "–"}</span>
             </button>
           );
@@ -77,79 +102,52 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
       </div>
 
       <div className="yv-sum">
-        <div><span className="yv-big gapc">{out.length}</span><span className="sm">odchodzi w {year}</span></div>
-        <div><span className="yv-big okc">{ready.length}</span><span className="sm">gotowych do pracy</span></div>
-        <div><span className="yv-big infoc">{cands.length - ready.length}</span><span className="sm">w drodze ({cohort(year)})</span></div>
+        <span className="yv-kpi"><b className="gapc">{out.length}</b> odchodzi w {year}</span>
+        <span className="yv-kpi"><b className="okc">{ready}</b> gotowych do pracy</span>
+        <span className="yv-kpi"><b className="infoc">{cands.length - ready}</b> w drodze · {cohort(year)}</span>
         <span className="spacer" />
         <button className={`btn${matched ? " ghost" : ""}`} onClick={() => animate(() => setMatched((m) => !m))} disabled={!out.length}>
-          {matched ? "Pokaż listy" : "Dopasuj do stanowisk"}
+          {matched ? "← Pokaż listy" : "Dopasuj do stanowisk"}
         </button>
       </div>
 
-      {!matched ? (
-        <div className="yv-cols">
-          <div className="stack" style={{ gap: 8, minWidth: 0 }}>
-            <span className="eyebrow">Odchodzą w {year} · {out.length}</span>
-            {out.map((s) => <button key={s.id} className="plain" onClick={() => onSlot(s.pos.id, s.year)}><SlotCard s={s} /></button>)}
-            {!out.length && <span className="sm muted">W tym roku nikt nie odchodzi ze stanowisk inżynierskich.</span>}
-          </div>
-          <div className="stack" style={{ gap: 8, minWidth: 0 }}>
-            <span className="eyebrow">Kto może ich zastąpić · {cands.length}</span>
-            {[...STAGE4].reverse().map((st) => {
-              const list = cands.filter((p) => stageOf(p) === st.n);
-              const isOpen = openStage === st.n;
-              return (
-                <div key={st.n} className={`stg s${st.n}${isOpen ? " open" : ""}`}>
-                  <button className="stg-h" onClick={() => setOpenStage(isOpen ? null : st.n)} aria-expanded={isOpen}>
-                    <span className="stg-n">{st.n}</span>
-                    <span className="cand-n"><b className="sm">{st.n === 4 ? "Gotowi do pracy" : st.name}</b><span className="xs muted">{st.n === 4 ? `stypendyści z dyplomem do ${year}` : st.long}</span></span>
-                    <span className="stg-c">{list.length}</span>
-                    <span aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
-                  </button>
-                  {isOpen && list.map((p) => <PersonCard key={p.id} p={p} onPick={() => openProfile(p.id)} tag={p.slot ? <span className="chip ok">następca</span> : undefined} />)}
-                  {isOpen && !list.length && <span className="sm muted" style={{ padding: "4px 12px 10px" }}>Nikogo na tym etapie.</span>}
-                </div>
-              );
-            })}
-            {(() => {
-              const isOpen = openStage === 0;
-              return (
-                <div className={`stg s0${isOpen ? " open" : ""}`}>
-                  <button className="stg-h" onClick={() => setOpenStage(isOpen ? null : 0)} aria-expanded={isOpen}>
-                    <span className="stg-n">0</span>
-                    <span className="cand-n"><b className="sm">Kontakt</b><span className="xs muted">zapis kodem QR, jeszcze przed konkursem</span></span>
-                    <span className="stg-c">{pool.length}</span>
-                    <span aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
-                  </button>
-                  {isOpen && pool.map((p) => <PersonCard key={p.id} p={p} onPick={() => openProfile(p.id)} />)}
-                </div>
-              );
-            })()}
-          </div>
+      <div className={`yv-grid${matched ? " matched" : ""}`}>
+        <div className="yv-head">
+          <span className="eyebrow">Odchodzą w {year}</span>
+          <b className="yv-head-c">{out.length} {out.length === 1 ? "miejsce" : "miejsca"}</b>
+          <span className="xs muted">{out.filter((s) => s.person).length} z następcą</span>
         </div>
-      ) : (
-        <div className="yv-pairs">
-          {pairs.map(({ s, p, kind }) => (
-            <div key={s.id} className={`pair ${kind}`}>
-              <button className="plain" onClick={() => onSlot(s.pos.id, s.year)}><SlotCard s={s} /></button>
-              <span className="pair-arrow" aria-hidden="true">→</span>
-              {p ? (
-                <PersonCard p={p} onPick={() => openProfile(p.id)}
-                  tag={kind === "ok" ? <span className="chip ok">następca</span> : <span className="chip warn">propozycja</span>}
-                  action={kind === "prop" ? <button className="btn small" onClick={() => assign(s, p)}>Przypisz</button> : undefined} />
-              ) : (
-                <div className="pcard gapcard"><span className="hole">+</span><span className="cand-n"><b className="sm">Luka</b><span className="xs">nikogo pasującego w programie</span></span></div>
-              )}
-            </div>
-          ))}
-          {rest.length > 0 && (
-            <div className="stack" style={{ gap: 8, marginTop: 8 }}>
-              <span className="eyebrow">Pozostali kandydaci · {rest.length}</span>
-              {rest.map((p) => <PersonCard key={p.id} p={p} onPick={() => openProfile(p.id)} />)}
-            </div>
-          )}
+        <span />
+        {matched ? (
+          <div className="yv-head match">
+            <span className="eyebrow">Dopasowanie</span>
+            <b className="yv-head-c">{filledN} z {out.length} miejsc z kandydatem</b>
+            <span className="xs muted">zielone: przypisany następca · żółte: najlepsza propozycja</span>
+          </div>
+        ) : (
+          <StepTabs items={steps} value={cur} onChange={(k) => setStage(k)} />
+        )}
+
+        <div className="yv-list">
+          {out.map((s) => <button key={s.id} className="plain" onClick={() => onSlot(s.pos.id, s.year)}><SlotTile s={s} /></button>)}
+          {!out.length && <span className="sm muted">W tym roku nikt nie odchodzi ze stanowisk inżynierskich.</span>}
         </div>
-      )}
+        <div className="yv-list arrows" aria-hidden="true">{matched && out.map((s) => <span key={s.id} className="yv-arrow">→</span>)}</div>
+        <div className="yv-list">
+          {matched
+            ? pairs.map(({ s, p, kind }, i) => p ? (
+              <PersonTile key={s.id} p={p} vt className={`${kind} pop`} meta={`${p.school} · ${p.home}, ${p.km} km${p.hire ? " · „zatrudniłbym”" : ""}`}
+                right={<>
+                  <span className={`score ${kind}`} style={{ animationDelay: `${i * 150}ms` }}><CountUp to={score(p, s)} delay={350 + i * 150} /></span>
+                  {kind === "prop" && <button className="btn small" onClick={() => assign(s, p)}>Przypisz</button>}
+                </>} />
+            ) : (
+              <div key={s.id} className="ptile gaptile"><span className="hole">+</span><span className="cand-n"><b className="sm">Luka</b><span className="xs">nikogo pasującego w programie</span></span></div>
+            ))
+            : list.map((p) => <PersonTile key={p.id} p={p} vt right={p.slot ? <span className="chip ok">następca</span> : undefined} />)}
+          {!matched && !list.length && <span className="sm muted">Nikogo na tym etapie.</span>}
+        </div>
+      </div>
     </section>
   );
 }

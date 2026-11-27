@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { LEVEL, POSITIONS, STAGE4, UNIS, fits, type Person } from "@/lib/mock";
+import { LEVEL, POSITIONS, STAGE4, STEPS, UNIS, fits, type Person } from "@/lib/mock";
 import { useStore } from "@/lib/store";
+import PersonTile from "./PersonTile";
 import Practices from "./Practices";
 import Costs from "./Program";
-import { Avatar, Level, StayChip } from "./ui";
-
-type Tab = 1 | 2 | 3 | 4 | "koszty";
+import StepTabs from "./StepTabs";
+import { Avatar } from "./ui";
 
 const slotLabel = (slot?: string) => {
   if (!slot) return null;
@@ -15,30 +15,27 @@ const slotLabel = (slot?: string) => {
   return `${POSITIONS.find((p) => p.id === pos)?.name}, ${year}`;
 };
 
-function Row({ p, info, action }: { p: Person; info?: React.ReactNode; action?: React.ReactNode }) {
-  const { openProfile } = useStore();
+function Block({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <div className="frow">
-      <button className="plain" onClick={() => openProfile(p.id)}><Avatar p={p} /></button>
-      <span className="cand-n"><b className="sm">{p.name}</b><span className="xs muted">{p.school} · {p.field} · dyplom {p.grad}</span></span>
-      <StayChip km={p.km} home={p.home} />
-      <span className="frow-info sm">{info}</span>
-      <span className="frow-act">{action}</span>
+    <div className="card">
+      <div className="card-h"><div className="stack" style={{ gap: 2 }}><h3 className="h2">{title}</h3>{sub && <span className="sm muted">{sub}</span>}</div></div>
+      <div className="flist">{children}</div>
     </div>
   );
 }
 
 /**
- * Program: zarządzanie całą ścieżką. Kafelki uczelni filtrują, 4 etapy pokazują, kto gdzie jest
- * i komu można dać kolejny krok. Koszty i KPI w ostatniej zakładce.
+ * Program: zarządzanie całą ścieżką. Kafelki uczelni filtrują, schodki etapów pokazują, kto gdzie jest
+ * i komu można dać kolejny krok. „Wszystkie etapy” pokazuje całą ścieżkę jeden etap pod drugim.
  */
 export default function Flow() {
-  const { people, practices, updatePerson, say, priority } = useStore();
+  const { people, practices, updatePerson, say, priority, openProfile } = useStore();
   const [uni, setUni] = useState("");
-  const [tab, setTab] = useState<Tab>(2);
+  const [stage, setStage] = useState<string | null>("2");
+  const [page, setPage] = useState<"sciezka" | "koszty">("sciezka");
   const inUni = (p: Person) => !uni || p.school === uni;
   const at = (n: number) => people.filter((p) => LEVEL[p.step] === n && inUni(p));
-  const onPractice = practices.flatMap((pr) => pr.proposals.filter((q) => q.status === "confirmed").map((q) => ({ pr, p: people.find((x) => x.id === q.person)! }))).filter((x) => x.p && inUni(x.p));
+  const confirmedN = practices.reduce((a, pr) => a + pr.proposals.filter((q) => q.status === "confirmed" && (!uni || q.uni === uni)).length, 0);
   const waiting = practices.reduce((a, pr) => a + pr.proposals.filter((q) => q.status === "proposed" && (!uni || q.uni === uni)).length, 0);
   const canScholar = at(2).filter((p) => (p.score ?? 0) >= 4 || p.hire);
   const canHire = at(3).filter((p) => p.grad <= 2027);
@@ -48,12 +45,13 @@ export default function Flow() {
     say(`${p.name}: ${what.toLowerCase()}`);
   };
 
-  const counts: Record<1 | 2 | 3 | 4, [number, string]> = {
-    1: [at(1).length, "na projektach"],
-    2: [at(2).length + onPractice.length, waiting ? `${waiting} propozycji czeka` : "na praktykach"],
-    3: [at(3).length, canScholar.length ? `${canScholar.length} można dać` : "stypendystów"],
-    4: [at(4).length, canHire.length ? `${canHire.length} gotowych` : "na etacie"],
-  };
+  const items = [
+    { key: "1", n: 1, label: "Projekt", count: at(1).length, sub: "konkursy na uczelniach" },
+    { key: "2", n: 2, label: "Praktyka", count: at(2).length + confirmedN, sub: waiting ? `${waiting} propozycji czeka` : "praktyki 2027" },
+    { key: "3", n: 3, label: "Stypendium", count: at(3).length, sub: canScholar.length ? `${canScholar.length} można dać` : "stypendyści" },
+    { key: "4", n: 4, label: "Etat", count: at(4).length, sub: canHire.length ? `${canHire.length} gotowych` : "na etacie" },
+  ];
+  const show = (n: string) => stage === null || stage === n;
 
   return (
     <>
@@ -61,127 +59,120 @@ export default function Flow() {
         <div>
           <span className="eyebrow">Program · od konkursu do etatu</span>
           <h1 className="title">Kto jest na którym etapie i co dalej</h1>
-          <p className="lead">Wybierz uczelnię albo zostaw wszystkie. Każdy etap pokazuje, kto na nim jest, co zrobił i komu możesz dać kolejny krok.</p>
+          <p className="lead">Kliknij uczelnię, żeby zawęzić. Każdy etap pokazuje, kto na nim jest, co zrobił i komu możesz dać kolejny krok.</p>
+        </div>
+        <div className="seg" role="group" aria-label="Widok">
+          <button className={page === "sciezka" ? "on" : undefined} onClick={() => setPage("sciezka")}>Ścieżka</button>
+          <button className={page === "koszty" ? "on" : undefined} onClick={() => setPage("koszty")}>Koszty i KPI</button>
         </div>
       </div>
 
-      <div className="unitiles">
-        <button className={`unitile${!uni ? " on" : ""}`} onClick={() => setUni("")}>
-          <span className="row"><span className="chip dark">Wszystkie</span></span>
-          <b>Wszystkie uczelnie</b>
-          <span className="xs muted">{people.length} osób w programie</span>
-          <span className="mini4">{STAGE4.map((s) => <span key={s.n}><b>{people.filter((p) => LEVEL[p.step] === s.n).length}</b><i>{s.name}</i></span>)}</span>
-        </button>
-        {Object.entries(UNIS).map(([k, u]) => {
-          const ps = people.filter((p) => p.school === k);
-          return (
-            <button key={k} className={`unitile${uni === k ? " on" : ""}`} onClick={() => setUni(uni === k ? "" : k)}>
-              <span className="row"><span className="chip dark">{k}</span><span className="chip">{u.city}</span></span>
-              <b>{u.name}</b>
-              <span className="xs muted">{k === "Liceum" ? "Spotkanie" : "Konkurs"}: {u.contest}</span>
-              <span className="mini4">{STAGE4.map((s) => <span key={s.n}><b>{ps.filter((p) => LEVEL[p.step] === s.n).length}</b><i>{s.name}</i></span>)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flowtabs" role="tablist" aria-label="Etap programu">
-        {STAGE4.map((s, i) => (
-          <button key={s.n} role="tab" aria-selected={tab === s.n} className={`ftab${tab === s.n ? " on" : ""}`} onClick={() => setTab(s.n as Tab)}>
-            <span className="ftab-n">{s.n}</span>
-            <span className="cand-n"><b>{s.name}</b><span className="xs">{counts[s.n as 1][1]}</span></span>
-            <span className="ftab-c">{counts[s.n as 1][0]}</span>
-            {i < 3 && <span className="ftab-arrow" aria-hidden="true">→</span>}
-          </button>
-        ))}
-        <button role="tab" aria-selected={tab === "koszty"} className={`ftab cost${tab === "koszty" ? " on" : ""}`} onClick={() => setTab("koszty")}>
-          <span className="cand-n"><b>Koszty i KPI</b><span className="xs">ok. 302 tys. zł / rok</span></span>
-        </button>
-      </div>
-
-      {tab === 1 && (
-        <section className="stack" style={{ gap: 14 }}>
-          {Object.entries(UNIS).filter(([k]) => k !== "Liceum" && (!uni || uni === k)).map(([k, u]) => {
-            const ps = people.filter((p) => p.school === k && p.step === "projekt");
-            const pool = people.filter((p) => p.school === k && p.step === "pula");
-            return (
-              <div key={k} className="card">
-                <div className="card-h">
-                  <div className="stack" style={{ gap: 2 }}><span className="eyebrow">{k} · konkurs projektowy · {u.when}</span><h3 className="h2">{u.contest}</h3><span className="sm muted">Najlepszych wskazuje: {u.lead}</span></div>
-                  <span className="chip info">{u.status}</span>
-                </div>
-                <div className="flist">
-                  {ps.map((p) => {
-                    const fit = POSITIONS.find((x) => fits(p, x) && practices.some((pr) => pr.pos === x.id));
-                    return <Row key={p.id} p={p} info={p.last} action={fit ? <span className="chip">pasuje: praktyka {fit.name.split(" ")[0].toLowerCase()}</span> : null} />;
-                  })}
-                  {!ps.length && <span className="sm muted">Nikt z tej uczelni nie jest jeszcze na projekcie.</span>}
-                  {pool.length > 0 && <span className="xs muted">W puli kontaktów z tej uczelni: {pool.length}. Zaproś ich do konkursu: {pool.map((p) => p.name.split(" ")[0]).join(", ")}.</span>}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      {tab === 2 && (
-        <section className="stack" style={{ gap: 14 }}>
-          <Practices uni={uni || undefined} />
-          <div className="card">
-            <div className="card-h"><div className="stack" style={{ gap: 2 }}><h3 className="h2">Po praktyce · {at(2).length}</h3><span className="sm muted">Ocena opiekuna i decyzja o stypendium.</span></div></div>
-            <div className="flist">
-              {at(2).map((p) => (
-                <Row key={p.id} p={p} info={<>{p.score ? `ocena ${p.score}/5` : "bez oceny"}{p.hire ? " · „zatrudniłbym”" : ""}</>}
-                  action={(p.score ?? 0) >= 4 || p.hire ? <button className="btn small" onClick={() => move(p, "stypendium", "Przyznano stypendium")}>Przyznaj stypendium</button> : <span className="xs muted">czeka na ocenę</span>} />
-              ))}
-              {!at(2).length && <span className="sm muted">Nikogo po praktyce.</span>}
-            </div>
+      {page === "koszty" ? <Costs /> : (
+        <>
+          <div className="row">
+            <span className="eyebrow">Uczelnie</span>
+            <button className={`unifilter${!uni ? " on" : ""}`} onClick={() => setUni("")}>{!uni ? "✓ " : ""}Wszystkie uczelnie · {people.length} osób</button>
+            {uni && <span className="sm muted">Filtr: {UNIS[uni].name} · <button className="link" onClick={() => setUni("")}>wyczyść</button></span>}
           </div>
-        </section>
-      )}
+          <div className="unis small">
+            {Object.entries(UNIS).map(([key, u]) => {
+              const ps = people.filter((p) => p.school === key).sort((a, b) => a.km - b.km);
+              const feeds = POSITIONS.filter((pos) => ps.some((p) => fits(p, pos)));
+              const scholars = ps.filter((p) => p.step === "stypendium");
+              return (
+                <button key={key} className={`card uni${uni === key ? " on" : ""}${uni && uni !== key ? " dim" : ""}`} onClick={() => setUni(uni === key ? "" : key)} aria-pressed={uni === key}>
+                  <div className="row"><span className="chip dark">{key}</span><span className="chip">{u.city}</span><span className="spacer" /><span className="chip info">{u.status}</span></div>
+                  <h3 className="h2">{u.name}</h3>
+                  <div className="box soft">
+                    <span className="eyebrow">{key === "Liceum" ? "Spotkanie w szkole" : "Konkurs projektowy"} · {u.when}</span>
+                    <b className="sm">{u.contest}</b>
+                    <span className="xs muted">{key === "Liceum" ? `Organizacja: ${u.lead}` : `Najlepszych wskazuje: ${u.lead}`}</span>
+                  </div>
+                  <div className="funnel">
+                    {STEPS.slice(0, 4).map((s) => {
+                      const n = ps.filter((p) => p.step === s.id).length;
+                      return <div key={s.id}><b style={{ color: n ? undefined : "var(--ink-3)" }}>{n}</b><span className="xs muted">{s.short}</span><i style={{ background: s.color, opacity: n ? 1 : 0.25 }} /></div>;
+                    })}
+                  </div>
+                  <div className="row" style={{ gap: 4 }}>
+                    {ps.slice(0, 8).map((p) => <span key={p.id} role="link" tabIndex={0} onClick={(e) => { e.stopPropagation(); openProfile(p.id); }} title={`${p.name} · ${p.home}, ${p.km} km`}><Avatar p={p} /></span>)}
+                    {ps.length > 8 && <span className="xs muted">+{ps.length - 8}</span>}
+                  </div>
+                  <span className="xs muted">Zasila: {feeds.map((f) => f.name.toLowerCase()).join(", ") || "–"}</span>
+                  {scholars.length > 0 && <span className="xs">Stypendia: {scholars.map((s) => s.name).join(", ")}</span>}
+                </button>
+              );
+            })}
+          </div>
 
-      {tab === 3 && (
-        <section className="stack" style={{ gap: 14 }}>
-          <div className="card">
-            <div className="card-h"><div className="stack" style={{ gap: 2 }}><h3 className="h2">Stypendyści · {at(3).length}</h3><span className="sm muted">Umowa na 2 lata pracy, zwrot proporcjonalny, bez odsetek.</span></div></div>
-            <div className="flist">
-              {at(3).map((p) => {
-                const pos = p.slot ? POSITIONS.find((x) => p.slot!.startsWith(x.id + "-")) : undefined;
-                return <Row key={p.id} p={p} info={<>{pos && priority.has(pos.id) ? "2 000" : "1 500"} zł/mies. · {slotLabel(p.slot) ?? "bez przypisanego miejsca"}</>} action={<Level step={p.step} label={false} />} />;
+          <StepTabs items={items} value={stage} onChange={setStage} all={{ label: "wszystkie etapy", count: items.reduce((a, i) => a + i.count, 0) }} />
+
+          {show("1") && (
+            <section className="stack" style={{ gap: 14 }}>
+              {stage === null && <span className="eyebrow">1 · Projekt</span>}
+              {Object.entries(UNIS).filter(([k]) => k !== "Liceum" && (!uni || uni === k)).map(([k, u]) => {
+                const ps = people.filter((p) => p.school === k && p.step === "projekt");
+                const pool = people.filter((p) => p.school === k && p.step === "pula");
+                return (
+                  <Block key={k} title={`${k}: ${u.contest}`} sub={`Konkurs projektowy · ${u.when} · najlepszych wskazuje ${u.lead}`}>
+                    {ps.map((p) => {
+                      const fit = POSITIONS.find((x) => fits(p, x) && practices.some((pr) => pr.pos === x.id));
+                      return <PersonTile key={p.id} p={p} meta={p.last} right={fit ? <span className="chip">pasuje: praktyka {fit.name.split(" ")[0].toLowerCase()}</span> : null} />;
+                    })}
+                    {!ps.length && <span className="sm muted">Nikt z tej uczelni nie jest jeszcze na projekcie.</span>}
+                    {pool.length > 0 && <span className="xs muted">W puli kontaktów z tej uczelni: {pool.length}. Zaproś ich do konkursu: {pool.map((p) => p.name.split(" ")[0]).join(", ")}.</span>}
+                  </Block>
+                );
               })}
-              {!at(3).length && <span className="sm muted">Nikt nie ma jeszcze stypendium.</span>}
-            </div>
-          </div>
-          <div className="card">
-            <div className="card-h"><div className="stack" style={{ gap: 2 }}><h3 className="h2">Komu możesz dać stypendium · {canScholar.length}</h3><span className="sm muted">Po praktyce z oceną co najmniej 4/5 albo „zatrudniłbym”.</span></div></div>
-            <div className="flist">
-              {canScholar.map((p) => <Row key={p.id} p={p} info={<>ocena {p.score}/5{p.hire ? " · „zatrudniłbym”" : ""}</>} action={<button className="btn small" onClick={() => move(p, "stypendium", "Przyznano stypendium")}>Przyznaj</button>} />)}
-              {!canScholar.length && <span className="sm muted">Nikt nie spełnia teraz warunków.</span>}
-            </div>
-          </div>
-        </section>
-      )}
+            </section>
+          )}
 
-      {tab === 4 && (
-        <section className="stack" style={{ gap: 14 }}>
-          <div className="card">
-            <div className="card-h"><div className="stack" style={{ gap: 2 }}><h3 className="h2">Gotowi do etatu · {canHire.length}</h3><span className="sm muted">Stypendyści, którzy bronią dyplomu w 2027. Praktyka skraca wdrożenie o 3 miesiące.</span></div></div>
-            <div className="flist">
-              {canHire.map((p) => <Row key={p.id} p={p} info={<>następca: {slotLabel(p.slot) ?? "–"}</>} action={<button className="btn small" onClick={() => move(p, "etat", "Zatrudniony, start wdrożenia")}>Zatrudnij</button>} />)}
-              {!canHire.length && <span className="sm muted">Nikt nie jest jeszcze gotowy do etatu.</span>}
-            </div>
-          </div>
-          <div className="card">
-            <div className="card-h"><div className="stack" style={{ gap: 2 }}><h3 className="h2">Na etacie · {at(4).length}</h3><span className="sm muted">Rok wdrożenia z mistrzem i egzamin wewnętrzny.</span></div></div>
-            <div className="flist">
-              {at(4).map((p) => <Row key={p.id} p={p} info={<>{slotLabel(p.slot) ?? "–"}</>} action={<span className="chip ok">wdrożenie</span>} />)}
-              {!at(4).length && <span className="sm muted">Pierwsze etaty z programu: po obronach w 2027.</span>}
-            </div>
-          </div>
-        </section>
-      )}
+          {show("2") && (
+            <section className="stack" style={{ gap: 14 }}>
+              {stage === null && <span className="eyebrow">2 · Praktyka</span>}
+              <Practices uni={uni || undefined} />
+              <Block title={`Po praktyce · ${at(2).length}`} sub="Ocena opiekuna i decyzja o stypendium.">
+                {at(2).map((p) => (
+                  <PersonTile key={p.id} p={p} meta={`${p.school} · ${p.score ? `ocena ${p.score}/5` : "bez oceny"}${p.hire ? " · „zatrudniłbym”" : ""}`}
+                    right={(p.score ?? 0) >= 4 || p.hire ? <button className="btn small" onClick={() => move(p, "stypendium", "Przyznano stypendium")}>Przyznaj stypendium</button> : <span className="xs muted">czeka na ocenę</span>} />
+                ))}
+                {!at(2).length && <span className="sm muted">Nikogo po praktyce.</span>}
+              </Block>
+            </section>
+          )}
 
-      {tab === "koszty" && <Costs />}
+          {show("3") && (
+            <section className="stack" style={{ gap: 14 }}>
+              {stage === null && <span className="eyebrow">3 · Stypendium</span>}
+              <Block title={`Stypendyści · ${at(3).length}`} sub="Umowa na 2 lata pracy, zwrot proporcjonalny, bez odsetek.">
+                {at(3).map((p) => {
+                  const pos = p.slot ? POSITIONS.find((x) => p.slot!.startsWith(x.id + "-")) : undefined;
+                  return <PersonTile key={p.id} p={p} meta={`${pos && priority.has(pos.id) ? "2 000" : "1 500"} zł/mies. · ${slotLabel(p.slot) ?? "bez przypisanego miejsca"}`} />;
+                })}
+                {!at(3).length && <span className="sm muted">Nikt nie ma jeszcze stypendium.</span>}
+              </Block>
+              <Block title={`Komu możesz dać stypendium · ${canScholar.length}`} sub="Po praktyce z oceną co najmniej 4/5 albo „zatrudniłbym”.">
+                {canScholar.map((p) => <PersonTile key={p.id} p={p} meta={`${p.school} · ocena ${p.score}/5${p.hire ? " · „zatrudniłbym”" : ""}`} right={<button className="btn small" onClick={() => move(p, "stypendium", "Przyznano stypendium")}>Przyznaj</button>} />)}
+                {!canScholar.length && <span className="sm muted">Nikt nie spełnia teraz warunków.</span>}
+              </Block>
+            </section>
+          )}
+
+          {show("4") && (
+            <section className="stack" style={{ gap: 14 }}>
+              {stage === null && <span className="eyebrow">4 · Etat</span>}
+              <Block title={`Gotowi do etatu · ${canHire.length}`} sub="Stypendyści, którzy bronią dyplomu w 2027. Praktyka skraca wdrożenie o 3 miesiące.">
+                {canHire.map((p) => <PersonTile key={p.id} p={p} meta={`następca: ${slotLabel(p.slot) ?? "–"}`} right={<button className="btn small" onClick={() => move(p, "etat", "Zatrudniony, start wdrożenia")}>Zatrudnij</button>} />)}
+                {!canHire.length && <span className="sm muted">Nikt nie jest jeszcze gotowy do etatu.</span>}
+              </Block>
+              <Block title={`Na etacie · ${at(4).length}`} sub="Rok wdrożenia z mistrzem i egzamin wewnętrzny.">
+                {at(4).map((p) => <PersonTile key={p.id} p={p} meta={slotLabel(p.slot) ?? "–"} right={<span className="chip ok">wdrożenie</span>} />)}
+                {!at(4).length && <span className="sm muted">Pierwsze etaty z programu: po obronach w 2027.</span>}
+              </Block>
+            </section>
+          )}
+        </>
+      )}
     </>
   );
 }

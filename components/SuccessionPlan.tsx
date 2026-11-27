@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { COST_PER_HIRE, COST_TOTAL, DEPTS, POSITIONS, YEARS, cohort, rankFor, slots, type Person, type Slot } from "@/lib/mock";
+import { COST_PER_HIRE, COST_TOTAL, DEPTS, POSITIONS, STEPS, YEARS, cohort, onStep, rankFor, slots, type Person, type Slot } from "@/lib/mock";
 import { A } from "@/lib/router";
 import { useStore } from "@/lib/store";
 import { Avatar, Level, StayChip, tys } from "./ui";
@@ -13,6 +13,7 @@ export default function SuccessionPlan() {
   const [dept, setDept] = useState("");
   const [sel, setSel] = useState<{ pos: string; year: number } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<"rok" | "tabela">("rok");
   const [offered, setOffered] = useState<Set<string>>(new Set());
 
   const positions = POSITIONS.filter((p) => !dept || p.dept === dept);
@@ -40,10 +41,16 @@ export default function SuccessionPlan() {
         <div>
           <span className="eyebrow">Plan sukcesji 2027–2034</span>
           <h1 className="title">Kto zastąpi odchodzących inżynierów</h1>
-          <p className="lead">Wybierz rok, żeby zobaczyć, kto odchodzi i kto może go zastąpić. Tabela niżej pokazuje braki na każdym stanowisku.</p>
+          <p className="lead">Rok po roku: kto odchodzi i kto może go zastąpić. Tabela: braki na każdym stanowisku w całym okresie.</p>
+        </div>
+        <div className="row">
+        <div className="seg" role="group" aria-label="Widok">
+          <button className={view === "rok" ? "on" : undefined} onClick={() => setView("rok")}>Rok po roku</button>
+          <button className={view === "tabela" ? "on" : undefined} onClick={() => setView("tabela")}>Tabela stanowisk</button>
         </div>
         <div className="seg" role="group" aria-label="Dział">
           {["", ...DEPTS].map((d) => <button key={d} className={dept === d ? "on" : undefined} onClick={() => setDept(d)}>{d || "Wszystkie"}</button>)}
+        </div>
         </div>
       </div>
 
@@ -54,15 +61,13 @@ export default function SuccessionPlan() {
         <div className="card stat dark"><span className="eyebrow">Koszt programu</span><b>{tys(COST_TOTAL)}</b><span className="sm muted">rocznie · ok. {tys(COST_PER_HIRE)} na zatrudnionego inżyniera</span></div>
       </div>
 
-      <YearView slots={visible} onSlot={(pos, year) => setSel({ pos, year })} />
-
+      {view === "rok" ? <YearView slots={visible} onSlot={(pos, year) => setSel({ pos, year })} /> : (
       <section className="card">
         <div className="card-h">
-          <h2 className="h2">Braki według stanowiska i roku</h2>
+          <h2 className="h2">Braki według stanowiska i roku · kliknij, żeby zobaczyć kandydatów</h2>
           <div className="legend">
-            <span><span className="num ok">1</span> obsadzone</span>
-            <span><span className="num open">2</span> wolne</span>
-            <span className="muted">kliknij liczbę, żeby zobaczyć kandydatów</span>
+            {STEPS.slice(1).map((st) => <span key={st.id}><i style={{ background: st.color }} />{st.short}</span>)}
+            <span><i className="h" />wolne miejsca</span>
           </div>
         </div>
         <div className="plan">
@@ -86,8 +91,12 @@ export default function SuccessionPlan() {
                     return (
                       <td key={y}>
                         <button className={`cell has${on ? " sel" : ""}`} onClick={() => setSel({ pos: p.id, year: y })} aria-label={`${p.name}, ${y}: obsadzone ${ok}, wolne ${free}`}>
-                          {ok > 0 && <span className="num ok">{ok}</span>}
-                          {free > 0 && <span className="num open">{free}</span>}
+                          {c.filter((s) => s.person).map((s) => (
+                            <span key={s.id} className="succ" style={{ background: STEPS.find((x) => x.id === s.person!.step)!.color, color: onStep(s.person!.step) }} title={s.person!.name}>
+                              {s.person!.name.split(" ").map((w) => w[0]).join("")}
+                            </span>
+                          ))}
+                          {free > 0 && <span className="hole" title={`${free} ${free === 1 ? "wolne miejsce" : "wolne miejsca"}`}>+</span>}
                         </button>
                       </td>
                     );
@@ -107,6 +116,7 @@ export default function SuccessionPlan() {
           </table>
         </div>
       </section>
+      )}
 
       <p className="xs muted">
         Bez nazwisk odchodzących: lata orientacyjne z kadr, decyzja o odejściu należy do pracownika. Mistrz jest dobrowolny, za dodatek. <A href="/program" className="link">Program i koszty</A>

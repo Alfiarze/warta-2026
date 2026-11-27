@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { CITIES, LEVEL, POSITIONS, STAGE4, UNIS, YEARS, fits, type Person, type Step } from "@/lib/mock";
 import { useStore } from "@/lib/store";
-import { Avatar, Level, ReadyAxis, StayChip } from "./ui";
+import StepTabs from "./StepTabs";
+import { Avatar, Level, StayChip } from "./ui";
 
-type Sort = "gotowosc" | "etap" | "odleglosc" | "nazwisko";
-const SORTS: [Sort, string][] = [["gotowosc", "Gotowy do pracy"], ["etap", "Etap"], ["odleglosc", "Odległość od zakładu"], ["nazwisko", "Nazwisko"]];
+type Sort = "osoba" | "etap" | "gotowosc" | "skad" | "pasuje";
+const COLS: [Sort | null, string][] = [["osoba", "Osoba"], ["etap", "Etap"], ["gotowosc", "Gotowy do pracy"], ["skad", "Skąd"], ["pasuje", "Pasuje do"]];
 const osob = (n: number) => (n === 1 ? "osoba" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "osoby" : "osób");
 
 const slotLabel = (slot?: string) => {
@@ -24,16 +25,20 @@ export default function People() {
   const [ready, setReady] = useState("");
   const [dist, setDist] = useState("");
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState<Sort>("gotowosc");
+  const [sort, setSort] = useState<{ by: Sort; dir: 1 | -1 }>({ by: "gotowosc", dir: 1 });
+  const sortBy = (by: Sort) => setSort((cur) => (cur.by === by ? { by, dir: (cur.dir * -1) as 1 | -1 } : { by, dir: by === "etap" || by === "pasuje" ? -1 : 1 }));
+  const fitN = (p: Person) => (p.slot ? 99 : POSITIONS.filter((x) => fits(p, x)).length);
   const [adding, setAdding] = useState(false);
 
   const fields = [...new Set(POSITIONS.flatMap((p) => p.fields))];
   const list = people
     .filter((p) => (stage === null || LEVEL[p.step] === stage) && (!uni || p.school === uni) && (!field || p.field.includes(field))
       && (!ready || p.grad <= +ready) && (!dist || p.km <= +dist) && (!q || `${p.name} ${p.home} ${p.field}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => sort === "gotowosc" ? a.grad - b.grad || LEVEL[b.step] - LEVEL[a.step]
-      : sort === "etap" ? LEVEL[b.step] - LEVEL[a.step] || a.grad - b.grad
-        : sort === "odleglosc" ? a.km - b.km : a.name.split(" ").pop()!.localeCompare(b.name.split(" ").pop()!));
+    .sort((a, b) => sort.dir * (sort.by === "gotowosc" ? a.grad - b.grad || LEVEL[a.step] - LEVEL[b.step]
+      : sort.by === "etap" ? LEVEL[a.step] - LEVEL[b.step] || b.grad - a.grad
+        : sort.by === "skad" ? a.km - b.km
+          : sort.by === "pasuje" ? fitN(a) - fitN(b)
+            : a.name.split(" ").pop()!.localeCompare(b.name.split(" ").pop()!)));
   const count = (n: number) => people.filter((p) => LEVEL[p.step] === n).length;
 
   return (
@@ -42,20 +47,13 @@ export default function People() {
         <div>
           <span className="eyebrow">Kandydaci · {people.length} {osob(people.length)}, {people.filter((p) => p.km <= 50).length} z nich do 50 km</span>
           <h1 className="title">Wszyscy w programie</h1>
-          <p className="lead">Jedna lista. Kropki pokazują etap (projekt, praktyka, stypendium, etat), oś pokazuje, kiedy osoba będzie gotowa do pracy.</p>
+          <p className="lead">Jedna lista. Kropki pokazują etap: projekt, praktyka, stypendium, etat. Kliknij nagłówek kolumny, żeby posortować.</p>
         </div>
         <button className="btn" onClick={() => setAdding(true)}>+ Dodaj kandydata</button>
       </div>
 
-      <div className="stagebar" role="group" aria-label="Etap">
-        <button className={stage === null ? "on" : undefined} onClick={() => setStage(null)}><b>{people.length}</b><span>Wszyscy</span></button>
-        <button className={stage === 0 ? "on" : undefined} onClick={() => setStage(0)}><b>{count(0)}</b><span>Kontakt</span></button>
-        {STAGE4.map((s) => (
-          <button key={s.n} className={stage === s.n ? "on" : undefined} onClick={() => setStage(s.n)}>
-            <b>{count(s.n)}</b><span>{s.n}. {s.name}</span>
-          </button>
-        ))}
-      </div>
+      <StepTabs all={{ label: "wszyscy", count: people.length }} value={stage === null ? null : String(stage)} onChange={(k) => setStage(k === null ? null : +k)}
+        items={[{ key: "0", n: 0, label: "Kontakt", count: count(0) }, ...STAGE4.map((s) => ({ key: String(s.n), n: s.n, label: s.name, count: count(s.n) }))]} />
 
       <div className="filters">
         <label className="field">Szukaj<input className="finput" value={q} onChange={(e) => setQ(e.target.value)} placeholder="imię, miejscowość, kierunek" /></label>
@@ -63,13 +61,15 @@ export default function People() {
         <label className="field">Kierunek<select value={field} onChange={(e) => setField(e.target.value)}><option value="">wszystkie</option>{fields.map((f) => <option key={f}>{f}</option>)}</select></label>
         <label className="field">Gotowy do pracy do<select value={ready} onChange={(e) => setReady(e.target.value)}><option value="">dowolnie</option>{YEARS.map((y) => <option key={y}>{y}</option>)}</select></label>
         <label className="field">Dom<select value={dist} onChange={(e) => setDist(e.target.value)}><option value="">dowolnie</option><option value="20">do 20 km</option><option value="50">do 50 km</option></select></label>
-        <label className="field">Sortuj<select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       </div>
 
       <section className="card" style={{ overflowX: "auto" }}>
         <div className="card-h"><span className="sm"><b>{list.length}</b> {osob(list.length)} na liście</span></div>
-        <table className="people" style={{ minWidth: 1180 }}>
-          <thead><tr><th>Osoba</th><th>Etap</th><th>Gotowy do pracy</th><th>Skąd</th><th>Pasuje do</th><th>Ostatnio</th></tr></thead>
+        <table className="people" style={{ minWidth: 860 }}>
+          <thead><tr>{COLS.map(([k, l]) => k ? (
+            <th key={l} aria-sort={sort.by === k ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+              <button className={`th-sort${sort.by === k ? " on" : ""}`} onClick={() => sortBy(k)}>{l}<span aria-hidden="true">{sort.by === k ? (sort.dir === 1 ? " ↑" : " ↓") : " ↕"}</span></button>
+            </th>) : <th key={l}>{l}</th>)}</tr></thead>
           <tbody>
             {list.map((p) => {
               const fit = POSITIONS.filter((x) => fits(p, x));
@@ -77,15 +77,14 @@ export default function People() {
                 <tr key={p.id} className="p" onClick={() => openProfile(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openProfile(p.id)}>
                   <td><div className="who"><Avatar p={p} /><div><b>{p.name}</b><span>{p.school} · {p.field} · {p.year}</span></div></div></td>
                   <td><Level step={p.step} /></td>
-                  <td><ReadyAxis year={p.grad} /></td>
+                  <td><b className="yr-b">{p.grad}</b></td>
                   <td><StayChip km={p.km} home={p.home} /></td>
                   <td className="sm">{p.slot ? <span className="chip ok">następca: {slotLabel(p.slot)}</span> : fit.length ? `${fit.length} ${fit.length === 1 ? "stanowisko" : "stanowiska"}` : <span className="muted">–</span>}
                     {openTasks.some((t) => t.person === p.id) && <span className="chip info" style={{ marginLeft: 4 }}>sprawa</span>}</td>
-                  <td className="sm last" title={p.last}><span>{p.last}</span><span className="muted xs">{p.lastWhen}</span></td>
                 </tr>
               );
             })}
-            {!list.length && <tr><td colSpan={6} className="sm muted">Nikt nie pasuje do filtrów.</td></tr>}
+            {!list.length && <tr><td colSpan={5} className="sm muted">Nikt nie pasuje do filtrów.</td></tr>}
           </tbody>
         </table>
       </section>
