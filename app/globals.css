@@ -965,3 +965,7 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .cond .pc-ic { background: #fff; box-shadow: 0 1px 2px rgba(4,36,62,.08); }
 .cond-c { border-left-color: color-mix(in srgb, var(--tone) 16%, var(--line-2)); }
 .cond-c.give { background: color-mix(in srgb, var(--lime) 10%, #fff); }
+/* Warunki etapu v3: białe tło, subtelna zielona ramka, obie kolumny warunków lekko zielone */
+.cond { background: var(--surface); border: 1px solid color-mix(in srgb, var(--lime) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--lime) 10%, transparent); }
+.cond .pc-ic { box-shadow: none; background: color-mix(in srgb, var(--tone) 12%, #fff); }
+.cond-c, .cond-c.give { background: color-mix(in srgb, var(--lime) 8%, #fff); border-left-color: color-mix(in srgb, var(--lime) 30%, var(--line-2)); }
