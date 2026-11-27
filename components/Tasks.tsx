@@ -7,7 +7,7 @@ import { Avatar } from "./ui";
 
 /** Sprawy do załatwienia: jedna lista wiadomości, pogrupowana po stanowiskach, z której kadry wysyłają oferty. */
 export default function Tasks() {
-  const { tasksOpen, showTasks, openTasks, tasks, done, markDone, markLater, people, say, openProfile } = useStore();
+  const { tasksOpen, showTasks, openTasks, tasks, done, markDone, markLater, people, say, openProfile, profile, sendMsg } = useStore();
   const [msgs, setMsgs] = useState<Record<string, string>>({});
   if (tasksOpen === false) return null;
   const only = typeof tasksOpen === "string" ? tasksOpen : null;
@@ -17,8 +17,8 @@ export default function Tasks() {
 
   return (
     <>
-      <div className="drawer-bg" onClick={() => showTasks(false)} />
-      <aside className="drawer wide" aria-label="Sprawy">
+      <div className="drawer-bg" onClick={() => showTasks(false)} style={{ zIndex: 55 }} />
+      <aside className="drawer wide" aria-label="Sprawy" style={{ zIndex: 56 }}>
         <div className="drawer-h">
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
             <span className="eyebrow">Sprawy{only ? ` · ${POSITIONS.find((p) => p.id === only)?.name}` : " · wszystkie stanowiska"}</span>
@@ -28,7 +28,11 @@ export default function Tasks() {
           <button className="x" onClick={() => showTasks(false)} aria-label="Zamknij">×</button>
         </div>
         <div className="drawer-b">
-          {only && <button className="link" style={{ alignSelf: "flex-start" }} onClick={() => showTasks(null)}>← Wszystkie stanowiska</button>}
+          <div className="row">
+            <button className="link" onClick={() => showTasks(false)}>← Wróć{profile ? ` do profilu: ${people.find((x) => x.id === profile)?.name ?? ""}` : ""}</button>
+            <span className="spacer" />
+            {only && <button className="link" onClick={() => showTasks(null)}>Wszystkie stanowiska</button>}
+          </div>
           {groups.map(({ p, list }) => (
             <section key={p.id} className="stack" style={{ gap: 10 }}>
               <span className="eyebrow">{p.name}</span>
@@ -44,7 +48,7 @@ export default function Tasks() {
                       <span className="xs muted">{t.due}</span>
                     </div>
                     {person ? (
-                      <button className="who plain" onClick={() => openProfile(person.id)}>
+                      <button className="who plain" onClick={() => { showTasks(false); openProfile(person.id); }}>
                         <Avatar p={person} />
                         <div><b>{person.name}</b><span>{person.school} · {person.field}</span></div>
                       </button>
@@ -57,7 +61,7 @@ export default function Tasks() {
                     <div className="row">
                       {isDone ? <span className="chip ok">wysłano</span> : (
                         <>
-                          <button className="btn small" onClick={() => { markDone(t.id); say(`Wysłano: ${t.action.toLowerCase()}`); }}>Wyślij {t.channel === "SMS" ? "SMS" : "e-mail"}</button>
+                          <button className="btn small" onClick={() => { markDone(t.id); if (person) sendMsg(person.id, msgs[t.id] ?? t.message); say(`Wysłano: ${t.action.toLowerCase()} (${t.channel === "SMS" ? "SMS" : "e-mail"} i aplikacja)`); }}>Wyślij</button>
                           <button className="btn small ghost" onClick={() => { markLater(t.id); say("Przypomnę za 2 tygodnie"); }}>Za 2 tygodnie</button>
                         </>
                       )}

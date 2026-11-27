@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CITIES, POSITIONS, UNIS, fits, stay } from "@/lib/mock";
+import { A } from "@/lib/router";
 import { useStore } from "@/lib/store";
 import { Avatar, Path, StayChip, StepChip } from "./ui";
 
@@ -13,7 +14,8 @@ const slotLabel = (slot?: string) => {
 
 /** Pełny profil osoby w szufladzie: fakty, edycja, notatki, ręczna zmiana kroku. */
 export default function Profile() {
-  const { profile, openProfile, people, updatePerson, tasks, done, say, showTasks } = useStore();
+  const { profile, openProfile, people, updatePerson, tasks, done, say, showTasks, messages, sendMsg } = useStore();
+  const [msg, setMsg] = useState("");
   const [edit, setEdit] = useState(false);
   const [note, setNote] = useState("");
   const p = people.find((x) => x.id === profile);
@@ -21,6 +23,14 @@ export default function Profile() {
   const close = () => { openProfile(null); setEdit(false); };
   const fitsTo = POSITIONS.filter((pos) => fits(p, pos));
   const open = tasks.filter((t) => t.person === p.id && !done.has(t.id));
+  const thread = messages.filter((m) => m.person === p.id);
+  const first = p.name.split(" ")[0];
+  const nextStep = p.step === "pula" ? "Zapraszamy do konkursu projektowego na Twojej uczelni" : p.step === "projekt" ? "Zapraszamy na płatną praktykę latem 2027 (5 200 zł brutto/mies.)" : p.step === "praktyka" ? "Po praktyce chcemy porozmawiać o stypendium Warty (1 500 zł/mies.)" : p.step === "stypendium" ? "Jak idzie praca dyplomowa? Możemy umówić konsultację z opiekunem z zakładu" : "Witamy w zespole! Plan wdrożenia z mistrzem czeka w kadrach";
+  const templates: [string, string][] = [
+    ["Kolejny krok", `Cześć ${first}! ${nextStep}. Odezwiesz się? Dominika, kadry Warty`],
+    ["Przypomnienie", `Cześć ${first}, przypominamy o terminie zgłoszeń. Wystarczy odpisać tutaj. Dominika, kadry Warty`],
+    ["Gratulacje", `Gratulacje, ${first}! Opiekun bardzo dobrze ocenił Twoją pracę. Dominika, kadry Warty`],
+  ];
 
   return (
     <>
@@ -50,11 +60,27 @@ export default function Profile() {
           </div>
 
           {open.length > 0 && (
-            <button className="box gapbox" onClick={() => { close(); showTasks(open[0].pos); }}>
+            <button className="box gapbox" onClick={() => showTasks(open[0].pos)}>
               <span className="eyebrow" style={{ color: "var(--gap)" }}>{open.length} {open.length === 1 ? "otwarta sprawa" : "otwarte sprawy"}</span>
               <span className="sm">{open[0].action}: {open[0].due}</span>
             </button>
           )}
+
+          <div className="box">
+            <div className="row"><span className="eyebrow">Wiadomości w aplikacji</span><span className="spacer" /><span className="xs muted">student widzi je w telefonie</span></div>
+            {thread.length > 0 && (
+              <div className="thread">
+                {thread.map((m) => <div key={m.id} className={`bubble ${m.from}`}><span>{m.text}</span><small>{m.from === "warta" ? "Warta" : p.name.split(" ")[0]} · {m.when}</small></div>)}
+              </div>
+            )}
+            <div className="row" style={{ gap: 6 }}>
+              {templates.map(([k, v]) => <button key={k} className="chip tpl" onClick={() => setMsg(v)}>{k}</button>)}
+            </div>
+            <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (!msg.trim()) return; sendMsg(p.id, msg.trim()); setMsg(""); say(`Wysłano do aplikacji: ${p.name}`); }}>
+              <textarea className="inp msg-in" rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={`Napisz do ${first}…`} aria-label="Treść wiadomości" />
+              <div className="row"><button className="btn small" disabled={!msg.trim()}>Wyślij do aplikacji</button>{p.id === "kacper" && <A href="/student" className="link">Zobacz w telefonie Kacpra →</A>}</div>
+            </form>
+          </div>
 
           <div className="box">
             <div className="row"><span className="eyebrow">Dane</span><span className="spacer" /><button className="link" onClick={() => setEdit(!edit)}>{edit ? "Gotowe" : "Edytuj"}</button></div>

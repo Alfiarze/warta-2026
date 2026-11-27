@@ -45,7 +45,7 @@ export default function SuccessionPlan() {
   const { people, addTask, showTasks, say, tasks, done } = useStore();
   const all = useMemo(() => slots(people), [people]);
   const [dept, setDept] = useState("");
-  const [view, setView] = useState<"rok" | "tabela">("rok");
+  const [view, setView] = useState<"rok" | "tabela">("tabela");
   const [sel, setSel] = useState<{ pos: string; year: number } | null>(null);
 
   const positions = POSITIONS.filter((p) => !dept || p.dept === dept);
@@ -65,7 +65,6 @@ export default function SuccessionPlan() {
         message: `Cześć ${p.name.split(" ")[0]}! Szukamy na przyszłość ${s.pos.name.toLowerCase()}a z okolicy. ${p.step === "pula" ? "Zapraszamy do konkursu projektowego na Twojej uczelni" : p.step === "projekt" ? "Proponujemy płatną praktykę latem 2027 (5 200 zł brutto/mies.)" : "Chcemy porozmawiać o stypendium i etacie po obronie"}. Uczy ${s.pos.master?.name ?? "doświadczony inżynier"}. Odezwiesz się? Dominika, kadry Warty` });
       say(`Wiadomość dla: ${p.name} czeka w sprawach`);
     }
-    setSel(null);
     showTasks(s.pos.id);
   };
 
@@ -88,11 +87,11 @@ export default function SuccessionPlan() {
 
       <div className="viewtabs">
         <div className="viewtabs-l" role="tablist" aria-label="Widok planu">
-          <button role="tab" aria-selected={view === "rok"} className={view === "rok" ? "on" : undefined} onClick={() => setView("rok")}>
-            <IconYear /><span><b>Rok po roku</b><small>kto odchodzi i kto go zastąpi</small></span>
-          </button>
           <button role="tab" aria-selected={view === "tabela"} className={view === "tabela" ? "on" : undefined} onClick={() => setView("tabela")}>
             <IconTable /><span><b>Tabela stanowisk</b><small>braki w całym okresie 2027–2034</small></span>
+          </button>
+          <button role="tab" aria-selected={view === "rok"} className={view === "rok" ? "on" : undefined} onClick={() => setView("rok")}>
+            <IconYear /><span><b>Rok po roku</b><small>kto odchodzi i kto go zastąpi</small></span>
           </button>
         </div>
         <div className="seg" role="group" aria-label="Dział">

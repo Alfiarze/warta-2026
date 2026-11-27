@@ -30,7 +30,16 @@ type Store = {
   practices: Practice[];
   propose: (practiceId: string, p: Omit<Proposal, "status">) => void;
   decide: (practiceId: string, person: string, status: Proposal["status"]) => void;
+  messages: Msg[];
+  sendMsg: (person: string, text: string, from?: Msg["from"]) => void;
 };
+
+/** Wiadomość w aplikacji: kadry piszą z profilu, student widzi ją w telefonie i może odpisać. */
+export type Msg = { id: string; person: string; from: "warta" | "student"; text: string; when: string };
+const MSGS0: Msg[] = [
+  { id: "m1", person: "kacper", from: "warta", when: "3 dni temu", text: "Gratulacje 1. miejsca w konkursie PŁ! Dr Lis poleciła Cię na płatną praktykę w automatyce UR latem 2027. Odezwiemy się w sprawie terminu. Dominika, kadry Warty" },
+  { id: "m2", person: "kacper", from: "student", when: "2 dni temu", text: "Dziękuję! Lipiec i sierpień mi pasują." },
+];
 
 /** Co daje obecność na wydarzeniu: konkurs → krok „Projekt”, praktyki → „Praktyka”, reszta → wpis w historii. */
 const PRESENCE_STEP: Partial<Record<WEvent["type"], Step>> = { konkurs: "projekt", praktyki: "praktyka" };
@@ -49,6 +58,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [profile, openProfile] = useState<string | null>(null);
   const [events, setEvents] = useState<WEvent[]>(EVENTS0);
   const [practices, setPractices] = useState<Practice[]>(PRACTICES0);
+  const [messages, setMessages] = useState<Msg[]>(MSGS0);
 
   const value = useMemo<Store>(() => ({
     people,
@@ -99,7 +109,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setPeople((ps) => ps.map((p) => (p.id !== person ? p : { ...p, last: `Przyjęty na praktykę: ${pr.title}`, lastWhen: "dziś", history: [["dziś", `Przyjęty na płatną praktykę 2027: ${pr.title}`], ...p.history] })));
       }
     },
-  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices]);
+    messages,
+    sendMsg: (person, text, from = "warta") => {
+      setMessages((ms) => [...ms, { id: `m${Date.now()}`, person, from, text, when: "teraz" }]);
+      if (from === "warta") setPeople((ps) => ps.map((p) => (p.id !== person ? p : { ...p, last: "Wiadomość w aplikacji", lastWhen: "dziś", history: [["dziś", `Wiadomość w aplikacji: ${text.length > 60 ? text.slice(0, 60) + "…" : text}`], ...p.history] })));
+    },
+  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices, messages]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

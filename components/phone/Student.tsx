@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { OFFERS } from "@/lib/mock";
+import { useStore } from "@/lib/store";
 
 const ROAD: [string, string, string][] = [
   ["lato 2027", "Płatna praktyka", "5 200 zł/mies., zalicza 3 z 12 miesięcy wdrożenia"],
@@ -13,11 +14,25 @@ const ROAD: [string, string, string][] = [
 
 export default function Student() {
   const [taken, setTaken] = useState<Set<string>>(new Set(["o2"]));
+  const { messages, sendMsg } = useStore();
+  const mine = messages.filter((m) => m.person === "kacper");
+  const [reply, setReply] = useState("");
   const toggle = (id: string) => setTaken((t) => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <>
       <div className="m-top"><span className="mark">ZW</span>Zmiana Warty<span className="spacer" /><span className="xs muted">Kacper</span></div>
       <h1 className="m-h">Cześć Kacper, masz 5 ofert</h1>
+
+      <section className="m-card m-msgs">
+        <div className="row"><span className="eyebrow">Wiadomości od Warty</span><span className="spacer" /><span className="xs muted">{mine.length}</span></div>
+        <div className="thread">
+          {mine.slice(-3).map((m) => <div key={m.id} className={`bubble ${m.from === "warta" ? "student" : "warta"}`}><span>{m.text}</span><small>{m.from === "warta" ? "Dominika, kadry" : "Ty"} · {m.when}</small></div>)}
+        </div>
+        <form className="row" style={{ gap: 6, flexWrap: "nowrap" }} onSubmit={(e) => { e.preventDefault(); if (!reply.trim()) return; sendMsg("kacper", reply.trim(), "student"); setReply(""); }}>
+          <input className="inp" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Odpisz…" aria-label="Odpowiedź" />
+          <button className="btn small" disabled={!reply.trim()}>Wyślij</button>
+        </form>
+      </section>
 
       <section className="m-hero">
         <span className="eyebrow">Miejsce, które czeka na Ciebie</span>

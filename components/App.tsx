@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Nav from "./Nav";
 import Events from "./Events";
 import People from "./People";
@@ -20,12 +20,14 @@ const PANEL: Record<string, () => React.ReactElement> = { "/": SuccessionPlan, "
 const PHONE: Record<string, () => React.ReactElement> = { "/zapis": Zapis, "/student": Student, "/ocena": Ocena, "/uczelnia": Uczelnia };
 
 function Overlays() {
-  const { toast, openProfile, showTasks } = useStore();
+  const { toast, openProfile, showTasks, tasksOpen } = useStore();
+  const tasksRef = useRef(tasksOpen);
+  tasksRef.current = tasksOpen;
   const { path } = useRoute();
   // Zmiana zakładki albo Esc zamyka profil i listę spraw.
   useEffect(() => { openProfile(null); showTasks(false); }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { openProfile(null); showTasks(false); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (tasksRef.current !== false) showTasks(false); else openProfile(null); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [openProfile, showTasks]);
