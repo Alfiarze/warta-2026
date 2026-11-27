@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { A, useRoute } from "@/lib/router";
 import { IconCoins, IconGrid, IconInbox, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
 
 const MAIN = [
@@ -19,21 +18,21 @@ const EXTERNAL = [
 ] as const;
 
 export default function Nav() {
-  const path = usePathname();
+  const { path } = useRoute();
   return (
     <>
       <nav className="nav" aria-label="Panel kadr">
         <span className="nav-h">Kadry i Zarząd</span>
         {MAIN.map(([href, label, Icon, badge]) => (
-          <Link key={href} href={href} className={path === href ? "on" : undefined} aria-current={path === href ? "page" : undefined}>
+          <A key={href} href={href} className={path === href ? "on" : undefined} aria-current={path === href ? "page" : undefined}>
             <Icon />{label}{badge ? <span className="badge">{badge}</span> : null}
-          </Link>
+          </A>
         ))}
       </nav>
       <nav className="nav" aria-label="Widoki zewnętrzne">
         <span className="nav-h">Widoki zewnętrzne</span>
         {EXTERNAL.map(([href, label, Icon]) => (
-          <Link key={href} href={href}><Icon />{label}</Link>
+          <A key={href} href={href}><Icon />{label}</A>
         ))}
       </nav>
     </>

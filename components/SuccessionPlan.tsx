@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { A } from "@/lib/router";
 import { useMemo, useState } from "react";
 import { COST_PER_HIRE, COST_TOTAL, DEPTS, POSITIONS, STEPS, YEARS, candidatesFor, cohort, onStep, slots, type Slot } from "@/lib/mock";
 import { Avatar, Path, StayChip, StepChip, Toast, tys, useToast } from "./ui";
@@ -107,7 +107,7 @@ export default function SuccessionPlan() {
 
       <p className="xs muted">
         Bez nazwisk odchodzących: daty orientacyjne z kadr (wiek emerytalny), pracownik decyduje sam. Rola mistrza jest dobrowolna, za dodatek, wg regulaminu uzgodnionego ze związkami.
-        Plan aktualizujemy raz na kwartał dla Zarządu. <Link href="/program" className="link">Założenia i koszty</Link>
+        Plan aktualizujemy raz na kwartał dla Zarządu. <A href="/program" className="link">Założenia i koszty</A>
       </p>
 
       {sel && selPos && (

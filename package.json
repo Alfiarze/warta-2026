@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "export": "EXPORT=1 next build && node scripts/relativize.mjs out"
   },
   "dependencies": {
     "next": "16.4.6",

@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { A, useRoute } from "@/lib/router";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 
@@ -13,16 +12,16 @@ const VIEWS = [
 ] as const;
 
 export default function PhoneStage({ children }: { children: React.ReactNode }) {
-  const path = usePathname();
+  const { path } = useRoute();
   const cur = VIEWS.find(([h]) => h === path) ?? VIEWS[0];
   const [qr, setQr] = useState("");
   useEffect(() => {
-    QRCode.toDataURL(`${window.location.origin}/zapis`, { margin: 1, width: 300, color: { dark: "#04243e", light: "#ffffff" } }).then(setQr);
+    QRCode.toDataURL(window.location.href.split("#")[0].startsWith("http") ? `${window.location.href.split("#")[0]}#/zapis` : "https://example.com/zapis", { margin: 1, width: 300, color: { dark: "#04243e", light: "#ffffff" } }).then(setQr);
   }, []);
   return (
     <div className="stage">
       <div className="stage-l">
-        <Link href="/" className="link">← Panel kadr</Link>
+        <A href="/" className="link">← Panel kadr</A>
         <span className="eyebrow">Widok zewnętrzny</span>
         <h1 className="title" style={{ fontSize: 26 }}>{cur[1]}</h1>
         <p className="lead">{cur[2]}</p>
@@ -40,7 +39,7 @@ export default function PhoneStage({ children }: { children: React.ReactNode }) 
         </div>
       </div>
       <nav className="stage-r" aria-label="Widoki zewnętrzne">
-        {VIEWS.map(([h, l]) => <Link key={h} href={h} className={h === path ? "on" : undefined}>{l}</Link>)}
+        {VIEWS.map(([h, l]) => <A key={h} href={h} className={h === path ? "on" : undefined}>{l}</A>)}
       </nav>
     </div>
   );

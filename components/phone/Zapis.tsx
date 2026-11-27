@@ -1,15 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRoute } from "@/lib/router";
 
 export default function Zapis() {
-  const router = useRouter();
+  const { go } = useRoute();
   return (
     <>
       <div className="m-top"><span className="mark">ZW</span>Zmiana Warty</div>
       <h1 className="m-h">Studiuj, gdzie chcesz. Pracuj blisko domu.</h1>
       <p className="m-p">Płatna praktyka, stypendium i etat inżyniera w Cementowni Warta. Kontakt najwyżej raz w miesiącu, tylko z konkretną ofertą.</p>
-      <form className="m-card" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); router.push("/student"); }}>
+      <form className="m-card" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); go("/student"); }}>
         <label className="field">Imię i nazwisko<input required defaultValue="Kacper Nowak" /></label>
         <label className="field">E-mail<input type="email" required defaultValue="kacper@example.com" /></label>
         <label className="field">
