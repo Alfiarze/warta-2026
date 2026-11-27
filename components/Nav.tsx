@@ -7,8 +7,8 @@ import { IconCoins, IconGrid, IconMap, IconPhone, IconQr, IconSchool, IconStar, 
 const MAIN = [
   ["/", "Plan sukcesji", IconGrid],
   ["/kandydaci", "Kandydaci", IconUsers],
-  ["/wydarzenia", "Wydarzenia i wyjazdy", IconMap],
   ["/program", "Program", IconCoins],
+  ["/wydarzenia", "Wydarzenia i wyjazdy", IconMap],
 ] as const;
 
 const EXTERNAL = [
