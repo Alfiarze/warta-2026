@@ -980,3 +980,7 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .cond { border: 1px solid var(--line); border-left: 1px solid var(--line); background: #fafaf8; box-shadow: inset 0 2px 6px rgba(4, 36, 62, .08), inset 0 1px 2px rgba(4, 36, 62, .06); }
 .cond-c { background: transparent; }
 .cond-c.give { background: rgba(130, 198, 63, .07); }
+/* Warunki etapu: wersja ostateczna, kolor etapu z lewej */
+.cond { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--tone); box-shadow: var(--shadow); }
+.cond-c { background: var(--surface); }
+.cond-c.give { background: #f7fbf2; }
