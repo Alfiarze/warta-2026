@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { POSITIONS, STEPS, UNIS, YEARS, benchFor, fits, lastCall, onStep, slots, stepOf, type Person } from "@/lib/mock";
+import { CITIES, LEVEL, POSITIONS, STAGE4, UNIS, YEARS, fits, type Person, type Step } from "@/lib/mock";
 import { useStore } from "@/lib/store";
-import { Avatar, StayChip, StepChip, initials } from "./ui";
+import { Avatar, Level, ReadyAxis, StayChip } from "./ui";
 
-type View = "lista" | "stanowiska" | "uczelnie";
-
-/** 1 osoba, 2–4 osoby (bez 12–14), reszta osób. */
+type Sort = "gotowosc" | "etap" | "odleglosc" | "nazwisko";
+const SORTS: [Sort, string][] = [["gotowosc", "Gotowy do pracy"], ["etap", "Etap"], ["odleglosc", "Odległość od zakładu"], ["nazwisko", "Nazwisko"]];
 const osob = (n: number) => (n === 1 ? "osoba" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "osoby" : "osób");
 
 const slotLabel = (slot?: string) => {
@@ -16,167 +15,109 @@ const slotLabel = (slot?: string) => {
   return `${POSITIONS.find((p) => p.id === pos)?.name}, ${year}`;
 };
 
+/** Kandydaci: jedna lista wszystkich osób w programie, z filtrami, sortowaniem i etapem przy każdej osobie. */
 export default function People() {
   const { people, openProfile, openTasks } = useStore();
-  const [view, setView] = useState<View>("stanowiska");
+  const [stage, setStage] = useState<number | null>(null);
+  const [uni, setUni] = useState("");
   const [field, setField] = useState("");
-  const [grad, setGrad] = useState("");
+  const [ready, setReady] = useState("");
   const [dist, setDist] = useState("");
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<Sort>("gotowosc");
+  const [adding, setAdding] = useState(false);
 
   const fields = [...new Set(POSITIONS.flatMap((p) => p.fields))];
-  const list = people.filter((p) => (!field || p.field.includes(field)) && (!grad || p.grad <= +grad) && (!dist || p.km <= +dist));
-  const near = people.filter((p) => p.km <= 50).length;
+  const list = people
+    .filter((p) => (stage === null || LEVEL[p.step] === stage) && (!uni || p.school === uni) && (!field || p.field.includes(field))
+      && (!ready || p.grad <= +ready) && (!dist || p.km <= +dist) && (!q || `${p.name} ${p.home} ${p.field}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => sort === "gotowosc" ? a.grad - b.grad || LEVEL[b.step] - LEVEL[a.step]
+      : sort === "etap" ? LEVEL[b.step] - LEVEL[a.step] || a.grad - b.grad
+        : sort === "odleglosc" ? a.km - b.km : a.name.split(" ").pop()!.localeCompare(b.name.split(" ").pop()!));
+  const count = (n: number) => people.filter((p) => LEVEL[p.step] === n).length;
 
   return (
     <>
       <div className="head">
         <div>
-          <span className="eyebrow">Kandydaci · {people.length} {osob(people.length)}, {near} z nich do 50 km</span>
-          <h1 className="title">Kto jest w programie i gdzie pasuje</h1>
-          <p className="lead">Jedna baza: osoby, uczelnie, konkursy i stypendia. Najpierw ludzie z okolicy, bo zostają dłużej. Klik w osobę otwiera pełny profil.</p>
+          <span className="eyebrow">Kandydaci · {people.length} {osob(people.length)}, {people.filter((p) => p.km <= 50).length} z nich do 50 km</span>
+          <h1 className="title">Wszyscy w programie</h1>
+          <p className="lead">Jedna lista. Kropki pokazują etap (projekt, praktyka, stypendium, etat), oś pokazuje, kiedy osoba będzie gotowa do pracy.</p>
         </div>
-        <div className="seg" role="group" aria-label="Widok">
-          <button className={view === "stanowiska" ? "on" : undefined} onClick={() => setView("stanowiska")}>Według stanowisk</button>
-          <button className={view === "uczelnie" ? "on" : undefined} onClick={() => setView("uczelnie")}>Według uczelni</button>
-          <button className={view === "lista" ? "on" : undefined} onClick={() => setView("lista")}>Lista</button>
-        </div>
+        <button className="btn" onClick={() => setAdding(true)}>+ Dodaj kandydata</button>
       </div>
 
-      {view === "stanowiska" && <Lanes people={people} onPick={openProfile} />}
-      {view === "uczelnie" && <Unis people={people} onPick={openProfile} />}
-      {view === "lista" && (
-        <>
-          <div className="filters">
-            <label className="field">Kierunek<select value={field} onChange={(e) => setField(e.target.value)}><option value="">wszystkie</option>{fields.map((f) => <option key={f}>{f}</option>)}</select></label>
-            <label className="field">Dyplom najpóźniej<select value={grad} onChange={(e) => setGrad(e.target.value)}><option value="">dowolnie</option>{YEARS.map((y) => <option key={y}>{y}</option>)}</select></label>
-            <label className="field">Dom<select value={dist} onChange={(e) => setDist(e.target.value)}><option value="">dowolnie</option><option value="20">do 20 km</option><option value="50">do 50 km</option></select></label>
-          </div>
-          <section className="card" style={{ overflowX: "auto" }}>
-            <table className="people" style={{ minWidth: 860 }}>
-              <thead><tr><th>Osoba</th><th>Skąd</th><th>Krok</th><th>Następca na miejsce</th><th>Fakty</th><th>Ostatnio</th></tr></thead>
-              <tbody>
-                {[...STEPS].reverse().map((s) => {
-                  const ps = list.filter((p) => p.step === s.id).sort((a, b) => a.km - b.km);
-                  if (!ps.length) return null;
-                  return [
-                    <tr key={s.id} className="grp"><td colSpan={6}>{s.name} · {ps.length}</td></tr>,
-                    ...ps.map((p) => (
-                      <tr key={p.id} className="p" onClick={() => openProfile(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openProfile(p.id)}>
-                        <td><div className="who"><Avatar p={p} /><div><b>{p.name}</b><span>{p.school} · {p.field} · dyplom {p.grad}</span></div></div></td>
-                        <td><StayChip km={p.km} home={p.home} /></td>
-                        <td><StepChip step={p.step} /></td>
-                        <td className="sm">{slotLabel(p.slot) ?? <span className="muted">–</span>}</td>
-                        <td>{p.hire ? <span className="chip ok">„zatrudniłbym”</span> : p.score ? <span className="chip">ocena {p.score}/5</span> : <span className="muted sm">–</span>}
-                          {openTasks.some((t) => t.person === p.id) && <span className="chip info" style={{ marginLeft: 4 }}>sprawa</span>}</td>
-                        <td className="sm"><span>{p.last}</span><br /><span className="muted xs">{p.lastWhen}</span></td>
-                      </tr>
-                    )),
-                  ];
-                })}
-              </tbody>
-            </table>
-          </section>
-        </>
-      )}
+      <div className="stagebar" role="group" aria-label="Etap">
+        <button className={stage === null ? "on" : undefined} onClick={() => setStage(null)}><b>{people.length}</b><span>Wszyscy</span></button>
+        <button className={stage === 0 ? "on" : undefined} onClick={() => setStage(0)}><b>{count(0)}</b><span>Kontakt</span></button>
+        {STAGE4.map((s) => (
+          <button key={s.n} className={stage === s.n ? "on" : undefined} onClick={() => setStage(s.n)}>
+            <b>{count(s.n)}</b><span>{s.n}. {s.name}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="filters">
+        <label className="field">Szukaj<input className="finput" value={q} onChange={(e) => setQ(e.target.value)} placeholder="imię, miejscowość, kierunek" /></label>
+        <label className="field">Uczelnia<select value={uni} onChange={(e) => setUni(e.target.value)}><option value="">wszystkie</option>{Object.keys(UNIS).map((u) => <option key={u}>{u}</option>)}</select></label>
+        <label className="field">Kierunek<select value={field} onChange={(e) => setField(e.target.value)}><option value="">wszystkie</option>{fields.map((f) => <option key={f}>{f}</option>)}</select></label>
+        <label className="field">Gotowy do pracy do<select value={ready} onChange={(e) => setReady(e.target.value)}><option value="">dowolnie</option>{YEARS.map((y) => <option key={y}>{y}</option>)}</select></label>
+        <label className="field">Dom<select value={dist} onChange={(e) => setDist(e.target.value)}><option value="">dowolnie</option><option value="20">do 20 km</option><option value="50">do 50 km</option></select></label>
+        <label className="field">Sortuj<select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      </div>
+
+      <section className="card" style={{ overflowX: "auto" }}>
+        <div className="card-h"><span className="sm"><b>{list.length}</b> {osob(list.length)} na liście</span></div>
+        <table className="people" style={{ minWidth: 1180 }}>
+          <thead><tr><th>Osoba</th><th>Etap</th><th>Gotowy do pracy</th><th>Skąd</th><th>Pasuje do</th><th>Ostatnio</th></tr></thead>
+          <tbody>
+            {list.map((p) => {
+              const fit = POSITIONS.filter((x) => fits(p, x));
+              return (
+                <tr key={p.id} className="p" onClick={() => openProfile(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openProfile(p.id)}>
+                  <td><div className="who"><Avatar p={p} /><div><b>{p.name}</b><span>{p.school} · {p.field} · {p.year}</span></div></div></td>
+                  <td><Level step={p.step} /></td>
+                  <td><ReadyAxis year={p.grad} /></td>
+                  <td><StayChip km={p.km} home={p.home} /></td>
+                  <td className="sm">{p.slot ? <span className="chip ok">następca: {slotLabel(p.slot)}</span> : fit.length ? `${fit.length} ${fit.length === 1 ? "stanowisko" : "stanowiska"}` : <span className="muted">–</span>}
+                    {openTasks.some((t) => t.person === p.id) && <span className="chip info" style={{ marginLeft: 4 }}>sprawa</span>}</td>
+                  <td className="sm last" title={p.last}><span>{p.last}</span><span className="muted xs">{p.lastWhen}</span></td>
+                </tr>
+              );
+            })}
+            {!list.length && <tr><td colSpan={6} className="sm muted">Nikt nie pasuje do filtrów.</td></tr>}
+          </tbody>
+        </table>
+      </section>
+      {adding && <AddPerson onClose={() => setAdding(false)} />}
     </>
   );
 }
 
-/**
- * Według stanowisk: w kolumnie roku widać miejsca, które się wtedy zwalniają (pomarańczowe: bez następcy, zielone: z następcą)
- * i kandydatów, którzy w tym roku kończą studia. Kandydat zdąży na miejsce, jeśli kończy studia w tym samym roku albo wcześniej.
- */
-function Lanes({ people, onPick }: { people: Person[]; onPick: (id: string) => void }) {
-  const all = slots(people);
+function AddPerson({ onClose }: { onClose: () => void }) {
+  const { addPerson, say, openProfile } = useStore();
+  const [f, setF] = useState({ name: "", school: "PŁ", field: "Automatyka i robotyka", grad: 2030, home: "Wieluń", km: 24, step: "pula" as Step });
   return (
-    <section className="card">
-      <div className="howto">
-        <b className="sm">Jak czytać</b>
-        <span className="sm"><span className="slotpill open">miejsce</span> w tym roku zwalnia się miejsce bez następcy</span>
-        <span className="sm"><span className="slotpill ok">miejsce</span> zwalnia się miejsce, następca już jest</span>
-        <span className="sm"><span className="dot demo" style={{ background: STEPS[1].color, color: onStep("projekt") }}>KN</span> kandydat kończy w tym roku studia i może zacząć pracę</span>
-        <span className="sm">⏰ najpóźniejsze lato na praktykę, żeby mistrz zdążył nauczyć następcę</span>
-        <span className="sm muted">Kandydat zdąży na miejsce, jeśli stoi w tej samej kolumnie albo na lewo od niego. Kolor kropki to krok w programie.</span>
-      </div>
-      <div className="lanes">
-        <div className="lane head-row"><span className="xs muted" style={{ padding: "8px 22px" }}>Stanowisko</span>{YEARS.map((y) => <b key={y} className="sm">{y}</b>)}</div>
-        {POSITIONS.map((pos) => {
-          const ss = all.filter((s) => s.pos.id === pos.id);
-          const openSorted = ss.filter((s) => !s.person).sort((a, b) => a.year - b.year);
-          const late = openSorted.filter((s) => lastCall(s.year) < YEARS[0]).length;
-          const nextOpen = openSorted.find((s) => lastCall(s.year) >= YEARS[0]);
-          const bellY = nextOpen ? lastCall(nextOpen.year) : null;
-          const ppl = [...people.filter((p) => p.slot?.startsWith(pos.id + "-")), ...benchFor(pos, people)];
-          const bench = benchFor(pos, people).length;
-          const open = openSorted.length;
-          return (
-            <div key={pos.id} className="lane">
-              <div className="lane-l">
-                <b className="sm">{pos.name}</b>
-                <span className="xs muted">wolne miejsca: {open} · kandydaci w drodze: {bench}</span>
-                {late > 0 && <span className="xs gapc">{late} {late === 1 ? "miejsce" : "miejsca"}: za późno na praktykę, rynek</span>}
-              </div>
-              {YEARS.map((y) => {
-                const here = ppl.filter((p) => Math.max(p.grad, YEARS[0]) === y);
-                const sy = ss.filter((s) => s.year === y);
-                return (
-                  <div key={y} className="lane-c">
-                    <div className="marks">
-                      {sy.map((s) => <span key={s.id} className={`slotpill ${s.person ? "ok" : "open"}`} title={s.person ? `Następca: ${s.person.name}` : "Wolne miejsce bez następcy"}>miejsce</span>)}
-                      {bellY === y && <span title="Ostatnie lato na praktykę">⏰</span>}
-                    </div>
-                    <div className="dots">
-                      {here.map((p) => (
-                        <button key={p.id} className={`dot${p.slot ? " assigned" : ""}`} onClick={() => onPick(p.id)} title={`${p.name} · dyplom ${p.grad} · ${stepOf(p.step).short} · ${p.home}, ${p.km} km`}
-                          style={{ background: stepOf(p.step).color, color: onStep(p.step), outline: p.km <= 50 ? undefined : "2px dashed var(--line)" }}>
-                          {initials(p.name)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
-      <p className="xs muted" style={{ padding: "0 22px 16px", margin: 0 }}>Zielona obwódka: osoba już przypisana jako następca. Przerywana: dom dalej niż 50 km. Kandydaci z dyplomem przed 2027 są w kolumnie 2027.</p>
-    </section>
-  );
-}
-
-/** Według uczelni: skąd przychodzą następcy, jaki konkurs trwa, ilu jest na każdym kroku. */
-function Unis({ people, onPick }: { people: Person[]; onPick: (id: string) => void }) {
-  return (
-    <div className="unis">
-      {Object.entries(UNIS).map(([key, u]) => {
-        const ps = people.filter((p) => p.school === key).sort((a, b) => a.km - b.km);
-        const feeds = POSITIONS.filter((pos) => ps.some((p) => fits(p, pos)));
-        const scholars = ps.filter((p) => p.step === "stypendium");
-        return (
-          <section key={key} className="card uni">
-            <div className="row"><span className="chip dark">{key}</span><span className="chip">{u.city}</span><span className="spacer" /><span className="chip info">{u.status}</span></div>
-            <h3 className="h2">{u.name}</h3>
-            <div className="box soft">
-              <span className="eyebrow">{key === "Liceum" ? "Spotkanie w szkole" : "Konkurs projektowy"} · {u.when}</span>
-              <b className="sm">{u.contest}</b>
-              <span className="xs muted">{key === "Liceum" ? `Organizacja: ${u.lead}` : `Najlepszych wskazuje: ${u.lead}`}</span>
-            </div>
-            <div className="funnel">
-              {STEPS.slice(0, 4).map((s) => {
-                const n = ps.filter((p) => p.step === s.id).length;
-                return <div key={s.id}><b style={{ color: n ? undefined : "var(--ink-3)" }}>{n}</b><span className="xs muted">{s.short}</span><i style={{ background: s.color, opacity: n ? 1 : 0.25 }} /></div>;
-              })}
-            </div>
-            <div className="row" style={{ gap: 4 }}>
-              {ps.map((p) => <button key={p.id} className="plain" onClick={() => onPick(p.id)} title={`${p.name} · ${p.home}, ${p.km} km`}><Avatar p={p} /></button>)}
-              {!ps.length && <span className="sm muted">Nikogo jeszcze z tej uczelni.</span>}
-            </div>
-            <span className="xs muted">Zasila: {feeds.map((f) => f.name.toLowerCase()).join(", ") || "–"}</span>
-            {scholars.length > 0 && <span className="xs">Stypendia: {scholars.map((s) => s.name).join(", ")}</span>}
-          </section>
-        );
-      })}
-    </div>
+    <>
+      <div className="drawer-bg" onClick={onClose} />
+      <aside className="drawer" aria-label="Nowy kandydat">
+        <div className="drawer-h"><div style={{ flex: 1 }}><span className="eyebrow">Nowy kandydat</span><h2 className="title" style={{ fontSize: 21 }}>Dodaj do programu</h2></div><button className="x" onClick={onClose} aria-label="Zamknij">×</button></div>
+        <form className="drawer-b" onSubmit={(e) => {
+          e.preventDefault(); if (!f.name.trim()) return;
+          const id = `n${Date.now()}`;
+          addPerson({ id, name: f.name.trim(), home: f.home, km: f.km, school: f.school, field: f.field, year: "", grad: f.grad, step: f.step, last: "Dodany ręcznie przez kadry", lastWhen: "dziś", history: [["dziś", "Dodany ręcznie przez kadry"]] });
+          say(`Dodano: ${f.name.trim()}`); onClose(); openProfile(id);
+        }}>
+          <label className="field">Imię i nazwisko<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></label>
+          <label className="field">Uczelnia<select value={f.school} onChange={(e) => setF({ ...f, school: e.target.value })}>{Object.keys(UNIS).map((u) => <option key={u}>{u}</option>)}</select></label>
+          <label className="field">Kierunek<input value={f.field} onChange={(e) => setF({ ...f, field: e.target.value })} /></label>
+          <label className="field">Rok dyplomu<input type="number" value={f.grad} onChange={(e) => setF({ ...f, grad: +e.target.value })} /></label>
+          <label className="field">Miejscowość rodzinna<select value={f.home} onChange={(e) => setF({ ...f, home: e.target.value })}>{Object.keys(CITIES).map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="field">Dojazd do zakładu (km)<input type="number" value={f.km} onChange={(e) => setF({ ...f, km: +e.target.value })} /></label>
+          <label className="field">Etap<select value={f.step} onChange={(e) => setF({ ...f, step: e.target.value as Step })}><option value="pula">Kontakt</option>{STAGE4.map((s) => <option key={s.n} value={s.step}>{s.n}. {s.name}</option>)}</select></label>
+          <button className="btn">Dodaj</button>
+        </form>
+      </aside>
+    </>
   );
 }

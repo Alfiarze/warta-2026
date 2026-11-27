@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { BAD_HIRE, COSTS, COST_TOTAL, KPI, PILOT, POSITIONS, slots } from "@/lib/mock";
 import { useStore } from "@/lib/store";
-import Practices from "./Practices";
 import { tys, zl } from "./ui";
 
 const GAP = slots().filter((s) => !s.person && s.year >= 2029).length;
@@ -21,7 +20,8 @@ const QA: [string, string][] = [
     "Tematy prac na danych z zakładu, kryterium PKA „współpraca z otoczeniem gospodarczym”, nagrody w konkursie i płatne zlecenie dla prowadzącego za przygotowanie zadania."],
 ];
 
-export default function Program() {
+/** Koszty, pilot, symulacja i KPI programu (zakładka „Koszty i KPI” w Programie). */
+export default function Costs() {
   const { priority } = useStore();
   const prioCost = priority.size * (500 * 10 + 4800);
   const prioNames = POSITIONS.filter((p) => priority.has(p.id)).map((p) => p.name.toLowerCase()).join(", ");
@@ -36,15 +36,6 @@ export default function Program() {
 
   return (
     <>
-      <div className="head">
-        <div>
-          <span className="eyebrow">Program praktyk i koszty</span>
-          <h1 className="title">Pilot od stycznia 2027, z obecnym zespołem kadr</h1>
-          <p className="lead">Trzy kroki: konkurs projektowy na uczelni, płatna praktyka wakacyjna, stypendium z umową. Do tego Święta w domu. Szkoły dopiero w drugim roku.</p>
-        </div>
-      </div>
-
-      <Practices />
 
       <section className="card">
         <div className="card-h"><h2 className="h2">Pierwszy rok</h2><span className="sm muted">0,5 etatu w kadrach w sezonie, 2–3 h tygodniowo poza nim</span></div>

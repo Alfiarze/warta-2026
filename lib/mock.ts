@@ -368,3 +368,23 @@ export const PRACTICES0: Practice[] = [
   { id: "pr7", pos: "prz", title: "Przemiał: planowanie i optymalizacja", when: "1.07–31.08.2027", places: 1, mentor: "do wskazania", pay: 5200, lodging: true,
     proposals: [{ person: "michal", uni: "PŁ", by: "dr inż. Marta Lis", status: "confirmed" }] },
 ];
+
+/* ---------- Etapy programu (wspólny wskaźnik „2 z 4”) ---------- */
+
+/** 0 = kontakt (pula), 1 projekt, 2 praktyka, 3 stypendium, 4 etat / gotowy do pracy. */
+export const LEVEL: Record<Step, number> = { pula: 0, projekt: 1, praktyka: 2, stypendium: 3, etat: 4 };
+export const STAGE4 = [
+  { n: 1, step: "projekt" as Step, name: "Projekt", long: "Konkurs projektowy na uczelni" },
+  { n: 2, step: "praktyka" as Step, name: "Praktyka", long: "Płatna praktyka w zakładzie" },
+  { n: 3, step: "stypendium" as Step, name: "Stypendium", long: "Stypendium z umową" },
+  { n: 4, step: "etat" as Step, name: "Etat", long: "Gotowy do pracy, etat i wdrożenie" },
+];
+/** Gotowy do pracy w danym roku: stypendysta z dyplomem najpóźniej w tym roku albo osoba z etatem. */
+export const readyBy = (p: Person, year: number) => p.step === "etat" || (p.step === "stypendium" && p.grad <= year);
+
+/** Ranking kandydatów do wolnego miejsca: etap, „zatrudniłbym”, odległość. Pierwszy to najlepsze dopasowanie. */
+export function rankFor(slot: Slot, people: Person[]): Person[] {
+  return people
+    .filter((p) => !p.slot && p.grad <= slot.year && fits(p, slot.pos))
+    .sort((a, b) => LEVEL[b.step] * 10 + (b.hire ? 5 : 0) - b.km / 20 - (LEVEL[a.step] * 10 + (a.hire ? 5 : 0) - a.km / 20));
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { STEPS, onStep, stay, stepOf, type Person, type Step } from "@/lib/mock";
+import { LEVEL, STEPS, YEARS, onStep, stay, stepOf, type Person, type Step } from "@/lib/mock";
 
 export const initials = (n: string) => n.split(" ").map((w) => w[0]).join("").slice(0, 2);
 export const zl = (n: number) => `${Math.round(n).toLocaleString("pl-PL")} zł`;
@@ -46,4 +46,27 @@ export function useToast(): [string | null, (m: string) => void] {
 
 export function Toast({ msg }: { msg: string | null }) {
   return msg ? <div className="toast" role="status">{msg}</div> : null;
+}
+
+/** Wskaźnik etapu: 4 kropki (projekt, praktyka, stypendium, etat); pusta = kontakt w puli. */
+export function Level({ step, label = true }: { step: Step; label?: boolean }) {
+  const n = LEVEL[step];
+  return (
+    <span className="lvl" title={`${stepOf(step).name}: etap ${n} z 4`}>
+      <span className="lvl-dots" aria-hidden="true">{[1, 2, 3, 4].map((i) => <i key={i} className={i <= n ? "on" : undefined} style={i <= n ? { background: STEPS[i].color } : undefined} />)}</span>
+      {label && <span className="lvl-t">{n ? `${n}/4 · ${stepOf(step).short}` : "kontakt"}</span>}
+    </span>
+  );
+}
+
+/** Mini oś 2027–2034 z kropką w roku, w którym osoba kończy studia. */
+export function ReadyAxis({ year }: { year: number }) {
+  const y = Math.min(Math.max(year, YEARS[0]), YEARS[YEARS.length - 1]);
+  const i = YEARS.indexOf(y);
+  return (
+    <span className="rax" title={`Gotowy do pracy: ${year}`}>
+      <span className="rax-track">{YEARS.map((x, k) => <i key={x} className={k < i ? "past" : k === i ? "on" : undefined} />)}</span>
+      <b>{year <= YEARS[0] ? `${YEARS[0]}` : year}</b>
+    </span>
+  );
 }

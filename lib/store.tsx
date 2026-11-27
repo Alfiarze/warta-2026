@@ -7,6 +7,7 @@ import { EVENTS0, PEOPLE, POSITIONS, PRACTICES0, TASKS, type Guest, type Person,
 type Store = {
   people: Person[];
   updatePerson: (id: string, patch: Partial<Person>) => void;
+  addPerson: (p: Person) => void;
   priority: Set<string>;
   togglePriority: (pos: string) => void;
   tasks: Task[];
@@ -52,6 +53,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<Store>(() => ({
     people,
     updatePerson: (id, patch) => setPeople((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p))),
+    addPerson: (p) => setPeople((ps) => [p, ...ps]),
     priority,
     togglePriority: (pos) => setPriority((s) => { const n = new Set(s); if (n.has(pos)) n.delete(pos); else n.add(pos); return n; }),
     tasks,

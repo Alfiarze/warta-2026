@@ -8,7 +8,7 @@ const MAIN = [
   ["/", "Plan sukcesji", IconGrid],
   ["/kandydaci", "Kandydaci", IconUsers],
   ["/wydarzenia", "Wydarzenia i wyjazdy", IconMap],
-  ["/program", "Praktyki i koszty", IconCoins],
+  ["/program", "Program", IconCoins],
 ] as const;
 
 const EXTERNAL = [
