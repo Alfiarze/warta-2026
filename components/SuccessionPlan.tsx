@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { COST_PER_HIRE, COST_TOTAL, DEPTS, POSITIONS, STEPS, YEARS, candidatesFor, cohort, onStep, slots, type Slot } from "@/lib/mock";
 import { A } from "@/lib/router";
 import { useStore } from "@/lib/store";
+import YearSwap from "./YearSwap";
 import { Avatar, Path, StayChip, StepChip, tys } from "./ui";
 
 export default function SuccessionPlan() {
@@ -47,6 +48,8 @@ export default function SuccessionPlan() {
         <div className="card stat gap"><span className="eyebrow">Luka</span><b>{visible.length - filled}</b><span className="sm muted">miejsc bez następcy</span></div>
         <div className="card stat dark"><span className="eyebrow">Koszt programu</span><b>{tys(COST_TOTAL)}</b><span className="sm muted">rocznie · ok. {tys(COST_PER_HIRE)} na zatrudnionego inżyniera</span></div>
       </div>
+
+      <YearSwap slots={visible} onSlot={(pos, year) => setSel({ pos, year })} />
 
       <section className="card">
         <div className="card-h">
