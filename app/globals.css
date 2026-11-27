@@ -927,3 +927,13 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .chip.tpl:hover { border-color: var(--blue); color: var(--blue); }
 .msg-in { height: auto; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 13.5px; resize: vertical; width: 100%; }
 .m-msgs { gap: 10px; }
+
+/* Karty programu w siatce: równa wysokość w rzędzie */
+.pcgrid { align-items: stretch; }
+.pc { display: flex; flex-direction: column; }
+.pc-b { flex: 1; display: flex; flex-direction: column; }
+.pc-b > .pc-cols, .pc-b > .pc-col { flex: 1; }
+.pc-cols { align-content: start; }
+.pcgrid .pc-cols.two { display: flex; flex-direction: column; gap: 16px; }
+.pcgrid .pc-cols.two > .pc-col:last-child { margin-top: auto; }
+.pc-col.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 12px; }

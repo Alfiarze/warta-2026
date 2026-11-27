@@ -57,7 +57,7 @@ function ProgramCard({ stage, eyebrow, title, meta, side, children }: {
 }
 
 /** Kolumna w karcie: lista uczestników (siatka) albo kolejka decyzji. */
-function Col({ label, n, tone, children }: { label: string; n: number; tone?: "dec"; children: React.ReactNode }) {
+function Col({ label, n, tone, children }: { label: string; n: number; tone?: "dec" | "empty"; children: React.ReactNode }) {
   return (
     <section className={`pc-col${tone ? ` ${tone}` : ""}`}>
       <div className="pc-col-h"><span className="eyebrow">{label}</span><span className="pc-n">{n}</span></div>
@@ -251,7 +251,7 @@ export default function Flow() {
                   <ProgramCard key={pr.id} stage="praktyka" eyebrow={`Płatna praktyka · ${pos.dept}`} title={pr.title}
                     meta={[[IcUser, "Mistrz", pr.mentor], [IcCal, "Termin", pr.when], [IcCoin, "Stawka", `${String(pr.pay).replace(/\B(?=(\d{3})+$)/g, " ")} zł/mies.`], [IcBed, "Nocleg", pr.lodging ? "zapewniony" : "nie"]]}
                     side={<Seats used={used} total={pr.places} pending={props.length} label="miejsc 2027" />}>
-                    <div className={`pc-cols${props.length ? " two" : ""}`}>
+                    <div className="pc-cols two">
                       <Col label="Uczestnicy" n={confirmed.length + done2026.length}>
                         <div className="mgrid">
                           {confirmed.map((p) => <Mini key={p.id} p={p} tone="ok" sub={`${p.school} · ${p.field}`} tag="przyjęty · lato 2027" />)}
@@ -263,8 +263,8 @@ export default function Flow() {
                           )}
                         </div>
                       </Col>
-                      {props.length > 0 && (
-                        <Col label="Propozycje uczelni" n={props.length} tone="dec">
+                      {(
+                        <Col label="Propozycje uczelni" n={props.length} tone={props.length ? "dec" : "empty"}>
                           {props.map((q) => {
                             const p = people.find((x) => x.id === q.person);
                             if (!p) return null;
@@ -272,7 +272,8 @@ export default function Flow() {
                               onYes={() => { decide(pr.id, p.id, "confirmed"); say(`${p.name}: przyjęty na praktykę`); }}
                               onNo={() => { decide(pr.id, p.id, "rejected"); say(`${p.name}: uczelnia dostanie informację`); }} />;
                           })}
-                          {full && <span className="xs muted">Wszystkie miejsca zajęte. Odrzuć albo przenieś na inną praktykę.</span>}
+                          {full && props.length > 0 && <span className="xs muted">Wszystkie miejsca zajęte. Odrzuć albo przenieś na inną praktykę.</span>}
+                          {!props.length && <span className="xs muted">{full ? "Wszystkie miejsca zajęte." : "Uczelnie jeszcze nikogo nie zaproponowały. Opiekun na uczelni widzi wolne miejsca w swojej aplikacji."}</span>}
                         </Col>
                       )}
                     </div>
