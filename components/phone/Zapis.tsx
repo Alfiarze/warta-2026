@@ -11,7 +11,7 @@ export default function Zapis() {
       <p className="m-p">Płatna praktyka, stypendium i etat inżyniera w Cementowni Warta. Kontakt najwyżej raz w miesiącu, tylko z konkretną ofertą.</p>
       <form className="m-card" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); go("/student"); }}>
         <label className="field">Imię i nazwisko<input required defaultValue="Kacper Nowak" /></label>
-        <label className="field">E-mail<input type="email" required defaultValue="kacper@example.com" /></label>
+        <label className="field">E-mail<input type="email" required defaultValue="kacper.nowak@poczta.pl" /></label>
         <label className="field">
           Skąd jesteś?
           <select defaultValue="Działoszyn">

@@ -58,10 +58,6 @@ function View() {
           <span><b>Zmiana Warty</b><small>Cementownia Warta S.A.</small></span>
         </A>
         <Nav />
-        <div className="side-foot">
-          <span>Prototyp · dane przykładowe</span>
-          <span>Dominika, kadry · właścicielka programu</span>
-        </div>
       </aside>
       <main className="main"><Page key={path} /></main>
       <Overlays />

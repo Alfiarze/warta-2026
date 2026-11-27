@@ -55,7 +55,7 @@ export default function Student() {
             </li>
           ))}
         </ol>
-        <span className="xs muted">Daty poglądowe. Gwarancja etatu pojawia się dopiero w umowie stypendialnej.</span>
+        <span className="xs muted">Daty orientacyjne. Gwarancja etatu pojawia się dopiero w umowie stypendialnej.</span>
       </section>
 
       {OFFERS.map((o) => (
@@ -68,7 +68,7 @@ export default function Student() {
         </article>
       ))}
 
-      <p className="xs muted" style={{ margin: 0 }}>* Kwota przykładowa w prototypie. Pytania: Dominika, kadry Warty. <a href="#" className="link">Usuń moje dane</a></p>
+      <p className="xs muted" style={{ margin: 0 }}>* Kwota orientacyjna, ostateczna w umowie o pracę. Pytania: Dominika, kadry Warty. <a href="#" className="link">Usuń moje dane</a></p>
     </>
   );
 }
