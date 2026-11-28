@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Nav from "./Nav";
+import Chat from "./Chat";
 import Events from "./Events";
 import People from "./People";
 import PhoneStage from "./PhoneStage";
@@ -59,6 +60,7 @@ function View() {
           <span className="mark">ZW</span>
           <span><b>Zmiana Warty</b><small>Cementownia Warta S.A.</small></span>
         </A>
+        <Chat />
         <Nav />
       </aside>
       <main className="main"><Page key={path} /></main>
