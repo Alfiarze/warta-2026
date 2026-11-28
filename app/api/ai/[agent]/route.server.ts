@@ -5,7 +5,7 @@
  */
 
 const AGENTS_URL = process.env.WARTA_AGENTS_URL ?? "http://127.0.0.1:8000";
-const AGENTS = new Set(["draft"]);
+const AGENTS = new Set(["draft", "chat"]);
 
 export async function POST(req: Request, ctx: { params: Promise<{ agent: string }> }) {
   const { agent } = await ctx.params;
@@ -15,7 +15,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ agent: string 
       method: "POST",
       headers: { "content-type": "application/json" },
       body: await req.text(),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(agent === "chat" ? 120_000 : 60_000),
     });
     return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "application/json" } });
   } catch {
