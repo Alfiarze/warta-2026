@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CITIES, EVENTS, PLANT, UNIS, cohort, fits, kmBetween, shortDate, type Position } from "@/lib/mock";
+import { taskRequest, useAutoDraft } from "@/lib/ai";
 import { useStore } from "@/lib/store";
 
 const X = (lon: number) => (lon - 18.2) * 69.6;
@@ -14,6 +15,7 @@ type Season = "rok" | "dom";
 /** „Gdzie szukać” następcy do luki: gdzie studiują pasujący ludzie z regionu (rok akademicki) i skąd pochodzą (święta, wakacje). */
 export default function WhereMap({ pos, year, onClose }: { pos: Position; year: number; onClose: () => void }) {
   const { people, addTask, say, openProfile } = useStore();
+  const autoDraft = useAutoDraft();
   const [season, setSeason] = useState<Season>("rok");
   const [planned, setPlanned] = useState<Set<string>>(new Set());
   const match = people.filter((p) => !p.slot && fits(p, pos) && p.grad <= year);
@@ -33,10 +35,24 @@ export default function WhereMap({ pos, year, onClose }: { pos: Position; year: 
   };
   const plan = (city: string) => {
     setPlanned(new Set(planned).add(`${season}-${city}`));
-    addTask({ person: "", pos: pos.id, slot: undefined, due: season === "rok" ? "marzec" : "grudzień", kind: "Wyjazd",
+    const t = { person: "", pos: pos.id, slot: undefined, due: season === "rok" ? "marzec" : "grudzień", kind: "Wyjazd",
       why: `${counts.get(city)?.length ?? 0} pasujących osób: ${season === "rok" ? "studiują" : "pochodzą"} w ${city}.`,
-      action: season === "rok" ? `Prelekcja i konkurs: ${city}` : `Święta w domu: ${city}`, channel: "E-mail",
-      message: season === "rok" ? `Dzień dobry, proponujemy prelekcję i zadanie konkursowe dla studentów (${pos.fields.join(", ")}) w marcu. Kadry Cementowni Warta.` : `Cześć! 23.12 robimy „Święta w domu” w Wieluniu, autokar z Łodzi 19.12. Wpadniesz? Kadry Warty.` });
+      action: season === "rok" ? `Prelekcja i konkurs: ${city}` : `Święta w domu: ${city}`, channel: "E-mail" as const,
+      message: season === "rok" ? `Dzień dobry, proponujemy prelekcję i zadanie konkursowe dla studentów (${pos.fields.join(", ")}) w marcu. Kadry Cementowni Warta.` : `Cześć! 23.12 robimy „Święta w domu” w Wieluniu, autokar z Łodzi 19.12. Wpadniesz? Kadry Warty.` };
+    const id = addTask(t);
+    const uni = Object.values(UNIS).find((u) => u.city === city);
+    const who = counts.get(city) ?? [];
+    autoDraft(id, {
+      ...taskRequest({ ...t, id }, undefined, [pos], { current: t.message, instruction: "Napisz tę wiadomość od nowa, konkretnie pod to miasto i odbiorcę." }),
+      recipient: season === "rok"
+        ? { name: uni?.lead ?? `uczelnia w: ${city}`, role: "uczelnia", school: uni?.name }
+        : { name: who.map((p) => p.name.split(" ")[0]).join(", "), role: "student", home: city },
+      facts: [
+        `Stanowisko: ${pos.name}; kierunki: ${pos.fields.join(", ")}; miejsce zwalnia się w ${year}`,
+        ...(season === "rok" && uni ? [`Konkurs na uczelni: „${uni.contest}”, ${uni.when}; status współpracy: ${uni.status}`] : []),
+        ...(season === "dom" ? [`Wiadomość grupowa do osób z: ${city}`] : []),
+      ],
+    });
     say(`Zaplanowano: ${city}. Dodano do spraw stanowiska.`);
   };
 

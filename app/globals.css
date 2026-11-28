@@ -1011,6 +1011,13 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .fc-0 { color: var(--line); }
 .filters .seg { align-self: flex-end; }
 
+/* Pasek AI pod polem wiadomości */
+.ai-bar { display: flex; flex-direction: column; gap: 6px; }
+.chip.tpl.ai { color: var(--blue); border-color: var(--info-bg); background: var(--info-bg); }
+.chip.tpl:disabled { opacity: .55; cursor: default; }
+.ai-check { margin: 0; padding: 6px 10px 6px 26px; border-radius: 8px; background: var(--gap-bg); color: var(--gap); }
+.ai-check li + li { margin-top: 2px; }
+
 /* ---------- Asystent AI: sygnały pod wydarzenia ---------- */
 .seg-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--gap); color: #fff; font-size: 11px; font-weight: 700; }
 .scout-h { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }

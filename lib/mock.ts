@@ -205,7 +205,11 @@ export function kmBetween(a: { lat: number; lon: number }, b: { lat: number; lon
 /* ---------- Ten tydzień ---------- */
 
 /** Sprawa do załatwienia, zawsze przypięta do stanowiska (i zwykle do zwalnianego miejsca). */
-export type Task = { id: string; person: string; pos: string; slot?: string; due: string; kind: string; why: string; action: string; channel: "SMS" | "E-mail"; message: string };
+export type Task = {
+  id: string; person: string; pos: string; slot?: string; due: string; kind: string; why: string; action: string; channel: "SMS" | "E-mail"; message: string;
+  /** Szkic od agenta AI: pending = pisze, error = został szablon. `check` to uwagi do sprawdzenia przed wysłaniem. */
+  ai?: "pending" | "error"; check?: string[];
+};
 
 export const TASKS: Task[] = [
   { id: "t1", person: "kacper", pos: "aur", slot: "aur-2030", due: "do 15.12", kind: "Wskazany przez uczelnię", why: "1. miejsce w konkursie PŁ „Sterowanie młynem cementu”. Pasuje do miejsca: automatyk UR, 2030.",

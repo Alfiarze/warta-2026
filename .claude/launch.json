@@ -4,8 +4,20 @@
     {
       "name": "warta",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 3000
+    },
+    {
+      "name": "warta-agents",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "agents"
+      ],
+      "port": 8000
     }
   ]
 }

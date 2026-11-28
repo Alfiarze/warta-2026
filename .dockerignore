@@ -6,3 +6,4 @@ data
 .env*
 *.tsbuildinfo
 npm-debug.log*
+agents
