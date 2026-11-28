@@ -108,7 +108,7 @@ export default function Chat() {
         body: JSON.stringify({ history: messages.slice(-24).map(({ role, text }) => ({ role, text })), data: chatData(store, scout), commands }),
       });
       const body = await response.json().catch(() => null);
-      if (!response.ok || !body) throw new Error(typeof body?.detail === "string" ? body.detail : "Czat wymaga działającego serwera AI.");
+      if (!response.ok || !body) throw new Error(typeof body?.detail === "string" ? body.detail : `Trasa /api/ai/chat nie zwróciła odpowiedzi JSON (HTTP ${response.status}). Sprawdź wdrożenie serwera Next.js.`);
       const result = reply.safeParse(body);
       if (!result.success) throw new Error("Niepoprawna odpowiedź AI. Spróbuj ponownie.");
       setHistory([...messages, { role: "assistant", text: result.data.text }]);

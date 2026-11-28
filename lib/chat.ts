@@ -44,8 +44,14 @@ export const command = z.discriminatedUnion("op", [
 export type Command = z.infer<typeof command>;
 
 export function chatData(s: Store, scout: ScoutState | null) {
+  const miejsca = slots(s.people, s.positions);
   return {
-    kandydaci: s.people, miejsca: slots(s.people, s.positions).map(x => ({ id: x.id, pos: x.pos.id, rok: x.year, osoba: x.person?.id })),
+    kandydaci: s.people, miejsca: miejsca.map(x => ({ id: x.id, pos: x.pos.id, rok: x.year, osoba: x.person?.id })),
+    plan_do_2034: s.positions.map(p => {
+      const planned = miejsca.filter(x => x.pos.id === p.id && x.year <= 2034);
+      const assigned = planned.filter(x => x.person).length;
+      return { stanowisko: p.name, miejsca: planned.length, z_nastepca: assigned, bez_nastepcy: planned.length - assigned };
+    }),
     stanowiska: s.positions.map(p => ({ ...p, priority: s.priority.has(p.id) })),
     pracownicy_i_prognozy: s.forecast, eksport: [s.staffMeta], mapa_stanowisk: Object.entries(s.titleMap),
     sprawy: s.tasks.map(t => ({ ...t, status: s.done.has(t.id) ? "gotowe" : s.later.has(t.id) ? "odlozone" : "otwarte" })),
