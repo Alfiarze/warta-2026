@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { RouterError } from "@/lib/openrouter-json";
 import { suggestPlan, type PlanRequest } from "@/lib/plan/suggest";
 import { aiReady } from "@/lib/scout/assess";
 
@@ -11,7 +12,7 @@ export async function GET() {
 
 /** Propozycje zmian w zespole od Claude na podstawie aktualnego planu. */
 export async function POST(req: Request) {
-  if (!aiReady()) return Response.json({ error: "Brak klucza ANTHROPIC_API_KEY na serwerze." }, { status: 503 });
+  if (!aiReady()) return Response.json({ error: "Brak klucza AI na serwerze (OPENROUTER_API_KEY albo ANTHROPIC_API_KEY)." }, { status: 503 });
   let body: PlanRequest;
   try {
     body = (await req.json()) as PlanRequest;
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
   try {
     return Response.json({ changes: await suggestPlan(body) });
   } catch (e) {
+    if (e instanceof RouterError) return Response.json({ error: e.message }, { status: e.status === 429 ? 429 : 502 });
     if (e instanceof Anthropic.RateLimitError) return Response.json({ error: "Limit zapytań do AI, spróbuj za chwilę." }, { status: 429 });
     if (e instanceof Anthropic.APIError) return Response.json({ error: `Błąd AI (${e.status}).` }, { status: 502 });
     console.error("[plan zmian]", e);
