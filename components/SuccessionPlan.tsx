@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { COST_PER_HIRE, COST_TOTAL, DEPTS, STEPS, YEARS, cohort, onStep, slots, type Person, type Slot } from "@/lib/mock";
-import { VERDICT, rankBy } from "@/lib/criteria";
+import { VERDICT, aiKey, rankBy } from "@/lib/criteria";
+import { useAiMatch } from "./useAiMatch";
 import { A } from "@/lib/router";
 import { useStore } from "@/lib/store";
 import PersonTile from "./PersonTile";
@@ -57,7 +58,9 @@ export default function SuccessionPlan() {
   const selPos = POSITIONS.find((p) => p.id === sel?.pos);
   const selSlots = sel ? cell(sel.pos, sel.year) : [];
   const selOpen = selSlots.filter((s) => !s.person);
-  const scored = selOpen[0] ? rankBy(selOpen[0], people, criteria, "zast", thresh) : [];
+  const ai = useAiMatch();
+  const scored = selOpen[0] ? rankBy(selOpen[0], people, criteria, "zast", thresh, ai.scores) : [];
+  const aiOf = (p: Person) => (selPos ? ai.scores[aiKey(selPos.id, p.id)] : undefined);
   const ranked = scored.map((r) => r.p);
   const evalOf = (p: Person) => scored.find((r) => r.p.id === p.id)!.e;
   const hasMsg = (p: Person) => tasks.some((t) => t.person === p.id && !done.has(t.id));
@@ -190,12 +193,14 @@ export default function SuccessionPlan() {
               ))}
               {selOpen.length > 0 && (
                 <div className="stack" style={{ gap: 8 }}>
-                  <div className="row"><span className="eyebrow gapc">Kandydaci na {selOpen.length === 1 ? "wolne miejsce" : `${selOpen.length} wolne miejsca`}</span><span className="spacer" /><span className="xs muted">{ranked.length} w programie</span></div>
+                  <div className="row"><span className="eyebrow gapc">Kandydaci na {selOpen.length === 1 ? "wolne miejsce" : `${selOpen.length} wolne miejsca`}</span><span className="spacer" />
+                    {ai.ready && ranked.length > 0 && <button className="btn small ai" disabled={ai.busy} onClick={() => selPos && ai.run(selPos, ranked)}>{ai.busy ? "AI ocenia…" : ranked.some((p) => aiOf(p)) ? "✦ Oceń ponownie" : "✦ Oceń przez AI"}</button>}
+                    <span className="xs muted">{ranked.length} w programie</span></div>
                   {ranked.map((p, k) => (
                     <PersonTile key={p.id} p={p} className={k === 0 ? "best" : ""}
                       meta={`${p.school} · dyplom ${p.grad} · ${p.home}, ${p.km} km · ${Math.max(0, sel.year - p.grad) ? `${sel.year - p.grad} ${lata(sel.year - p.grad)} z mistrzem` : "bez zakładki"}`}
                       right={<>
-                        <span className={`chip v-${evalOf(p).verdict}`} title="Wynik według kryteriów dopasowania">{evalOf(p).total} pkt · {k === 0 && evalOf(p).verdict !== "no" ? "najlepszy" : VERDICT[evalOf(p).verdict]}</span>
+                        <span className={`chip v-${evalOf(p).verdict}`} title={aiOf(p) ? evalOf(p).parts.filter((x) => x.src === "ai").map((x) => `${x.c.name}: ${x.why}`).join("\n") : "Wynik według kryteriów dopasowania"}>{evalOf(p).total} pkt · {k === 0 && evalOf(p).verdict !== "no" ? "najlepszy" : VERDICT[evalOf(p).verdict]}{aiOf(p) ? " · ✦ AI" : ""}</span>
                         <button className={`btn small ${hasMsg(p) ? "ghost" : "soft"}`} onClick={() => message(selOpen[0], p)}>{hasMsg(p) ? "Wiadomość gotowa" : "Przygotuj wiadomość"}</button>
                       </>} />
                   ))}

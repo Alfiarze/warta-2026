@@ -23,6 +23,10 @@ Nawigacja działa po `#` (np. `/#/tydzien`), więc całość to jedna strona.
 | `#/kandydaci` | Jedna baza: według stanowisk (oś lat), według uczelni (konkurs, prowadzący, kroki, stypendia) i lista z filtrami; pełny profil z edycją, notatkami i ręczną zmianą kroku |
 | `#/program` | Pilot 2027, kosztorys (z kosztem priorytetów), symulacja kosztu jednego inżyniera, KPI, odpowiedzi na pytania jury |
 
+**Kryteria dopasowania** (`#/kryteria`)
+
+Karta 10 kryteriów (0–10 pkt, wagi do 100) dla kandydata na zwalniane albo nowe stanowisko. Twarde dane liczy algorytm w przeglądarce: odległość w km, etap w programie, ocena opiekuna, uprawnienia, związek z regionem, rok dyplomu względem odejścia. Kryteria, które wymagają zrozumienia tekstu (kierunek a stanowisko, koło naukowe i projekty, zaangażowanie, motywacja z notatek), ocenia Claude (`claude-opus-5-5`) przez `POST /api/match` po kliknięciu „Oceń przez AI” w zakładce albo w szufladzie miejsca. Model wybiera poziom z opisów karty i podaje uzasadnienie oraz pytanie do rozmowy; wagi i opisy edytuje się w zakładce, a instrukcja dla modelu buduje się z nich na żywo. Bez klucza (albo w statycznym eksporcie) kryteria tekstowe są szacowane regułami i oznaczone „szac.”.
+
 **Asystent AI w Wydarzeniach** (`#/wydarzenia` → zakładka „Asystent AI”)
 
 Codziennie (domyślnie o 6:00 czasu polskiego) szuka okazji na wydarzenie: targi pracy i dni kariery na PŁ, AGH i PCz, konkursy i hackathony, jarmarki i festyny w miastach, z których pochodzą kandydaci, targi edukacyjne w liceach. Zapytania buduje z danych programu (`lib/scout/queries.ts`).
@@ -34,7 +38,7 @@ Codziennie (domyślnie o 6:00 czasu polskiego) szuka okazji na wydarzenie: targi
 
 | Zmienna | Co robi |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Klucz do Claude. Bez niego wyniki ocenia prosta reguła słów kluczowych (oznaczone „bez AI”). |
+| `ANTHROPIC_API_KEY` | Klucz do Claude. Bez niego wyniki ocenia prosta reguła słów kluczowych (oznaczone „bez AI”), a w „Kryteriach dopasowania” kryteria tekstowe zostają szacunkiem regułą. |
 | `SCOUT_SCHEDULE` | `1` włącza codzienny harmonogram (domyślnie włączony w produkcji, wyłączony w `npm run dev`), `0` wyłącza. |
 | `SCOUT_SEARCH` | `claude` albo `ddg`: wymusza źródło wyników (domyślnie `claude`, gdy jest klucz). |
 | `SCOUT_HOUR` | Godzina codziennego wyszukiwania, czas polski (domyślnie `6`). |

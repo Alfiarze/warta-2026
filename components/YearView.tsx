@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { STAGE4, YEARS, cohort, fits, readyBy, type Person, type Slot } from "@/lib/mock";
-import { evaluate, rankBy } from "@/lib/criteria";
+import { aiKey, evaluate, rankBy } from "@/lib/criteria";
 import { useStore } from "@/lib/store";
 import PersonTile from "./PersonTile";
 import StepTabs from "./StepTabs";
@@ -59,7 +59,7 @@ function SlotTile({ s }: { s: Slot }) {
 
 /** Widok roku: kto odchodzi i kto może go zastąpić, z animowanym dopasowaniem do stanowisk. */
 export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (pos: string, year: number) => void }) {
-  const { people, updatePerson, say, criteria, thresh } = useStore();
+  const { people, updatePerson, say, criteria, thresh, aiScores } = useStore();
   const [year, setYear] = useState(2030);
   const [matched, setMatched] = useState(false);
   const [stage, setStage] = useState<string | null>(null);
@@ -78,7 +78,7 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
   const used = new Set<string>();
   const pairs = out.map((s) => {
     if (s.person) { used.add(s.person.id); return { s, p: s.person, kind: "ok" as const }; }
-    const best = rankBy(s, cands, criteria, "zast", thresh).map((r) => r.p).find((p) => !used.has(p.id));
+    const best = rankBy(s, cands, criteria, "zast", thresh, aiScores).map((r) => r.p).find((p) => !used.has(p.id));
     if (best) { used.add(best.id); return { s, p: best, kind: "prop" as const }; }
     return { s, p: undefined, kind: "gap" as const };
   });
@@ -143,7 +143,7 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
                   {p ? (
                     <PersonTile p={p} className={`${kind} pop`} meta={`${p.school} · ${p.home}, ${p.km} km${p.hire ? " · „zatrudniłbym”" : ""}`}
                       right={<>
-                        <span className={`score ${kind}`}><CountUp to={evaluate(p, s, criteria, "zast", thresh).total} delay={i * STEP_MS + 650} /></span>
+                        <span className={`score ${kind}`}><CountUp to={evaluate(p, s, criteria, "zast", thresh, aiScores[aiKey(s.pos.id, p.id)]).total} delay={i * STEP_MS + 650} /></span>
                         {kind === "prop" && <button className="btn small" onClick={() => assign(s, p)}>Przypisz</button>}
                       </>} />
                   ) : (

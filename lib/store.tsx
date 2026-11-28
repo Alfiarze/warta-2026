@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import { EVENTS0, PEOPLE, POSITIONS, PRACTICES0, TASKS, type Guest, type Person, type Position, type Practice, type Proposal, type Step, type Task, type WEvent } from "./mock";
 import type { ImportResult } from "./importer";
-import { CRITERIA0, THRESH0, type Criterion } from "./criteria";
+import { CRITERIA0, THRESH0, type AiResult, type Criterion } from "./criteria";
 import { MAP0, META0, OVERRIDES0, STAFF0, forecast, norm, outsOf, withOuts, type Employee, type Forecast, type Override, type StaffMeta } from "./staff";
 
 /** Stan prototypu w pamięci przeglądarki: zmiany widać we wszystkich zakładkach do odświeżenia strony. */
@@ -51,6 +51,9 @@ type Store = {
   setCriteria: (c: Criterion[]) => void;
   thresh: typeof THRESH0;
   setThresh: (t: typeof THRESH0) => void;
+  /** Oceny modelu językowego (klucz `${stanowisko}:${osoba}`), dopisywane po „Oceń przez AI”. */
+  aiScores: Record<string, AiResult>;
+  mergeAi: (r: Record<string, AiResult>) => void;
 };
 
 /** Wiadomość w aplikacji: kadry piszą z profilu, student widzi ją w telefonie i może odpisać. */
@@ -80,6 +83,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<Msg[]>(MSGS0);
   const [criteria, setCriteria] = useState<Criterion[]>(CRITERIA0);
   const [thresh, setThresh] = useState(THRESH0);
+  const [aiScores, setAiScores] = useState<Record<string, AiResult>>({});
   const [staff, setStaff] = useState<Employee[]>(STAFF0);
   const [staffMeta, setStaffMeta] = useState<StaffMeta>(META0);
   const [overrides, setOverrides] = useState<Record<string, Override>>(OVERRIDES0);
@@ -160,7 +164,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCriteria,
     thresh,
     setThresh,
-  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices, messages, staff, staffMeta, overrides, titleMap, fc, positions, criteria, thresh]);
+    aiScores,
+    mergeAi: (r) => setAiScores((m) => ({ ...m, ...r })),
+  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices, messages, staff, staffMeta, overrides, titleMap, fc, positions, criteria, thresh, aiScores]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
