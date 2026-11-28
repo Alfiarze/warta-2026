@@ -24,8 +24,11 @@ export async function draft(req: DraftRequest): Promise<Draft> {
     throw new Error("AI niedostępne: brak połączenia z serwerem.");
   }
   const body = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(typeof body?.detail === "string" ? body.detail : "AI niedostępne w tej wersji.");
-  return body as Draft;
+  if (!r.ok) throw new Error(typeof body?.detail === "string" ? body.detail : `Nie udało się pobrać szkicu (HTTP ${r.status}).`);
+  if (typeof body?.text !== "string" || !body.text.trim() || !Array.isArray(body.check) || !body.check.every((item: unknown) => typeof item === "string")) {
+    throw new Error("Serwer nie zwrócił poprawnego szkicu wiadomości.");
+  }
+  return body;
 }
 
 export const recipientOf = (p: Person): Recipient => ({

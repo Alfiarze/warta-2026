@@ -1,10 +1,11 @@
 /**
  * Czat korzysta z OpenRouter bezpośrednio na serwerze Next.js.
- * Szkice wiadomości obsługuje serwis Python (Pydantic AI, katalog agents/).
+ * Szkice korzystają z tego samego klucza lub z serwisu Python, gdy klucz jest tylko tam.
  * W statycznej wersji (npm run export) tej trasy nie ma: AI jest wtedy wyłączone, zostają szablony.
  */
 
 import { openRouterChat } from "@/lib/openrouter-chat";
+import { openRouterDraft } from "@/lib/openrouter-draft";
 
 const AGENTS_URL = process.env.WARTA_AGENTS_URL ?? "http://127.0.0.1:8000";
 const AGENTS = new Set(["draft", "chat"]);
@@ -12,6 +13,7 @@ const AGENTS = new Set(["draft", "chat"]);
 export async function POST(req: Request, ctx: { params: Promise<{ agent: string }> }) {
   const { agent } = await ctx.params;
   if (agent === "chat") return openRouterChat(req);
+  if (agent === "draft" && process.env.OPENROUTER_API_KEY) return openRouterDraft(req, process.env.OPENROUTER_API_KEY);
   if (!AGENTS.has(agent)) return Response.json({ detail: `Nie ma agenta „${agent}”.` }, { status: 404 });
   try {
     const r = await fetch(`${AGENTS_URL}/${agent}`, {
