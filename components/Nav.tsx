@@ -2,10 +2,11 @@
 
 import { A, useRoute } from "@/lib/router";
 import { useStore } from "@/lib/store";
-import { IconCoins, IconGrid, IconMap, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
+import { IconBadge, IconCoins, IconGrid, IconMap, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
 
 const MAIN = [
   ["/", "Plan sukcesji", IconGrid],
+  ["/pracownicy", "Aktualni pracownicy", IconBadge],
   ["/kandydaci", "Kandydaci", IconUsers],
   ["/program", "Program", IconCoins],
   ["/wydarzenia", "Wydarzenia i wyjazdy", IconMap],

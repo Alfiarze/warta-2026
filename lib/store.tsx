@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState } from "react";
-import { EVENTS0, PEOPLE, POSITIONS, PRACTICES0, TASKS, type Guest, type Person, type Practice, type Proposal, type Step, type Task, type WEvent } from "./mock";
+import { EVENTS0, PEOPLE, POSITIONS, PRACTICES0, TASKS, type Guest, type Person, type Position, type Practice, type Proposal, type Step, type Task, type WEvent } from "./mock";
+import type { ImportResult } from "./importer";
+import { MAP0, META0, OVERRIDES0, STAFF0, forecast, norm, outsOf, withOuts, type Employee, type Forecast, type Override, type StaffMeta } from "./staff";
 
 /** Stan prototypu w pamięci przeglądarki: zmiany widać we wszystkich zakładkach do odświeżenia strony. */
 type Store = {
@@ -32,6 +34,17 @@ type Store = {
   decide: (practiceId: string, person: string, status: Proposal["status"]) => void;
   messages: Msg[];
   sendMsg: (person: string, text: string, from?: Msg["from"]) => void;
+  /** Aktualni pracownicy z eksportu kadr i prognoza odejść, która zasila plan sukcesji. */
+  staff: Employee[];
+  staffMeta: StaffMeta;
+  overrides: Record<string, Override>;
+  setOverride: (id: string, o: Override | null) => void;
+  titleMap: Record<string, string>;
+  mapTitle: (title: string, pos: string) => void;
+  applyImport: (r: ImportResult) => void;
+  forecast: Forecast[];
+  /** Stanowiska planu z liczbą zwalnianych miejsc wyliczoną z eksportu (zamiast danych przykładowych). */
+  positions: Position[];
 };
 
 /** Wiadomość w aplikacji: kadry piszą z profilu, student widzi ją w telefonie i może odpisać. */
@@ -59,6 +72,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<WEvent[]>(EVENTS0);
   const [practices, setPractices] = useState<Practice[]>(PRACTICES0);
   const [messages, setMessages] = useState<Msg[]>(MSGS0);
+  const [staff, setStaff] = useState<Employee[]>(STAFF0);
+  const [staffMeta, setStaffMeta] = useState<StaffMeta>(META0);
+  const [overrides, setOverrides] = useState<Record<string, Override>>(OVERRIDES0);
+  const [titleMap, setTitleMap] = useState<Record<string, string>>(MAP0);
+  const fc = useMemo(() => forecast(staff, overrides, titleMap), [staff, overrides, titleMap]);
+  const positions = useMemo(() => withOuts(outsOf(fc)), [fc]);
 
   const value = useMemo<Store>(() => ({
     people,
@@ -114,7 +133,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setMessages((ms) => [...ms, { id: `m${Date.now()}`, person, from, text, when: "teraz" }]);
       if (from === "warta") setPeople((ps) => ps.map((p) => (p.id !== person ? p : { ...p, last: "Wiadomość w aplikacji", lastWhen: "dziś", history: [["dziś", `Wiadomość w aplikacji: ${text.length > 60 ? text.slice(0, 60) + "…" : text}`], ...p.history] })));
     },
-  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices, messages]);
+    staff,
+    staffMeta,
+    overrides,
+    setOverride: (id, o) => setOverrides((m) => { const n = { ...m }; if (o) n[id] = o; else delete n[id]; return n; }),
+    titleMap,
+    mapTitle: (title, pos) => setTitleMap((m) => ({ ...m, [norm(title)]: pos })),
+    applyImport: (r) => {
+      const ids = new Set(r.rows.map((e) => e.id));
+      setStaff(r.rows);
+      setStaffMeta({ file: r.file, date: new Date().toISOString().slice(0, 10), rows: r.rows.length });
+      // Korekty zostają dla osób, które są w nowym eksporcie (po numerze ewidencyjnym).
+      setOverrides((m) => Object.fromEntries(Object.entries(m).filter(([id]) => ids.has(id))));
+    },
+    forecast: fc,
+    positions,
+  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices, messages, staff, staffMeta, overrides, titleMap, fc, positions]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

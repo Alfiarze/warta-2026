@@ -985,6 +985,32 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .cond-c { background: var(--surface); }
 .cond-c.give { background: #f7fbf2; }
 
+/* Aktualni pracownicy: eksport kadr → prognoza odejść */
+.st-src { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.st-map { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; justify-content: space-between; }
+.st-map select { height: 36px; border: 1px solid var(--gap-line); border-radius: 10px; background: var(--surface); padding: 0 10px; font-size: 13px; min-width: 240px; }
+.st-yr { display: inline-flex; align-items: center; gap: 8px; }
+.st-yr b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.st-cols { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-diff { max-height: 180px; overflow-y: auto; padding: 10px 12px; background: var(--sunken); border-radius: 10px; }
+.st-years { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.st-years div { background: var(--sunken); border-radius: 10px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.st-years div b { font-size: 18px; }
+.st-years div.chg { background: var(--gap-bg); color: var(--gap); }
+@media (max-width: 560px) { .st-years { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.plan table.fc { min-width: 860px; }
+.plan .fc td { text-align: center; }
+.plan .fc td.pos { text-align: left; }
+.plan .fc td.pos span { display: block; font-size: 12px; color: var(--ink-3); }
+.plan .fc tfoot td { text-align: center; }
+.fc-n { border: 0; min-width: 34px; height: 30px; border-radius: 999px; background: var(--gap-bg); color: var(--gap); font-weight: 700; font-size: 14px; cursor: pointer; }
+.fc-n:hover { filter: brightness(.96); }
+.fc-n.on { background: var(--gap); color: #fff; }
+.fc-n.later { background: var(--sunken); color: var(--ink-2); }
+.fc-n.later.on { background: var(--ink-2); color: #fff; }
+.fc-0 { color: var(--line); }
+.filters .seg { align-self: flex-end; }
+
 /* ---------- Asystent AI: sygnały pod wydarzenia ---------- */
 .seg-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--gap); color: #fff; font-size: 11px; font-weight: 700; }
 .scout-h { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }

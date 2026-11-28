@@ -36,7 +36,10 @@ export type Position = {
   out: Record<number, number>;
 };
 
-/** Stanowiska inżynierskie i przewidywane zwolnienia miejsc (bez nazwisk pracowników). */
+/**
+ * Stanowiska inżynierskie. `out` to zwalniane miejsca w eksporcie startowym; w aplikacji liczba miejsc
+ * pochodzi z widoku „Aktualni pracownicy” (prognoza z eksportu kadr, `useStore().positions`).
+ */
 export const POSITIONS: Position[] = [
   { id: "cs", name: "Operator centralnej sterowni", dept: "Produkcja", fields: ["Automatyka", "Energetyka"], critical: true,
     master: { name: "Jan", years: 31, role: "prowadzi piec od 1995", confirmed: true }, out: { 2027: 1, 2029: 1, 2030: 1, 2031: 2, 2033: 1 } },
@@ -132,9 +135,9 @@ export function stay(km: number) {
 export type Slot = { id: string; pos: Position; year: number; idx: number; person?: Person };
 
 /** Wszystkie zwalniane miejsca: stanowisko × rok × kolejne odejście. */
-export function slots(people: Person[] = PEOPLE): Slot[] {
+export function slots(people: Person[] = PEOPLE, positions: Position[] = POSITIONS): Slot[] {
   const out: Slot[] = [];
-  for (const pos of POSITIONS) {
+  for (const pos of positions) {
     for (const y of YEARS) {
       for (let i = 0; i < (pos.out[y] ?? 0); i++) {
         const id = `${pos.id}-${y}${i ? `-${i + 1}` : ""}`;
