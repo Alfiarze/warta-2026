@@ -2,6 +2,7 @@
 
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 /** Duży kod QR do aplikacji: na prezentacji jury skanuje i klika na swoich telefonach. */
 export default function PhoneQr() {
@@ -23,7 +24,8 @@ export default function PhoneQr() {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3" /><path d="M10.5 18.5h3" /></svg>
         Otwórz na telefonie
       </button>
-      {open && (
+      {/* Portal do <body>: okno nie siedzi w stosie menu bocznego, więc zawsze jest nad wszystkim. */}
+      {open && createPortal(
         <div className="qr-modal" role="dialog" aria-label="Kod QR do aplikacji" onClick={() => setOpen(false)}>
           <div className="qr-card" onClick={(e) => e.stopPropagation()}>
             <span className="eyebrow">Zmiana Warty na telefonie</span>
@@ -33,7 +35,8 @@ export default function PhoneQr() {
             <span className="xs muted qr-url">{url}</span>
             <button className="btn ghost" onClick={() => setOpen(false)}>Zamknij</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
