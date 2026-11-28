@@ -26,6 +26,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+/* Miejsce na pasek przewijania zawsze zarezerwowane: krótsza lista nie przesuwa układu. */
+html { overflow-y: scroll; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
