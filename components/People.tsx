@@ -65,7 +65,7 @@ export default function People() {
 
       <section className="card" style={{ overflowX: "auto" }}>
         <div className="card-h"><span className="sm"><b>{list.length}</b> {osob(list.length)} na liście</span></div>
-        <table className="people" style={{ minWidth: 860 }}>
+        <table className="people plist" style={{ minWidth: 860 }}>
           <thead><tr>{COLS.map(([k, l]) => k ? (
             <th key={l} aria-sort={sort.by === k ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
               <button className={`th-sort${sort.by === k ? " on" : ""}`} onClick={() => sortBy(k)}>{l}<span aria-hidden="true">{sort.by === k ? (sort.dir === 1 ? " ↑" : " ↓") : " ↕"}</span></button>
@@ -77,7 +77,7 @@ export default function People() {
                 <tr key={p.id} className="p" onClick={() => openProfile(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openProfile(p.id)}>
                   <td><div className="who"><Avatar p={p} /><div><b>{p.name}</b><span>{p.school} · {p.field} · {p.year}</span></div></div></td>
                   <td><Level step={p.step} /></td>
-                  <td><b className="yr-b">{p.grad}</b></td>
+                  <td className="pl-grad"><b className="yr-b">{p.grad}</b></td>
                   <td><StayChip km={p.km} home={p.home} /></td>
                   <td className="sm"><span className="fits">{p.slot ? <span className="chip ok">następca: {slotLabel(p.slot)}</span> : fit.length ? fit.map((x) => <span key={x.id} className="chip pos">{POS_SHORT[x.id]}</span>) : <span className="muted">–</span>}</span>
                     {openTasks.some((t) => t.person === p.id) && <span className="chip info" style={{ marginLeft: 4 }}>sprawa</span>}</td>

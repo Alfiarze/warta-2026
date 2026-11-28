@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { COST_PER_HIRE, COST_TOTAL, DEPTS, STEPS, YEARS, cohort, onStep, slots, type Person, type Slot } from "@/lib/mock";
 import { taskRequest, useAutoDraft } from "@/lib/ai";
 import { VERDICT, aiKey, rankBy } from "@/lib/criteria";
@@ -49,12 +49,18 @@ function Overlap({ year, people, free }: { year: number; people: Person[]; free:
 }
 
 export default function SuccessionPlan() {
-  const { people, addTask, showTasks, say, tasks, done, positions: POSITIONS, staffMeta, criteria, thresh, changes } = useStore();
+  const { people, addTask, showTasks, say, tasks, done, positions: POSITIONS, staffMeta, criteria, thresh, changes, tasksOpen, profile } = useStore();
   const autoDraft = useAutoDraft();
   const all = useMemo(() => slots(people, POSITIONS), [people, POSITIONS]);
   const [dept, setDept] = useState("");
   const [view, setView] = useState<"rok" | "tabela" | "zmiany">("tabela");
   const [sel, setSel] = useState<{ pos: string; year: number } | null>(null);
+  // Esc zamyka szufladę miejsca, chyba że nad nią są otwarte sprawy albo profil (wtedy Esc zamyka najpierw je).
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && tasksOpen === false && !profile) setSel(null); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [tasksOpen, profile]);
 
   const positions = POSITIONS.filter((p) => !dept || p.dept === dept);
   const visible = all.filter((s) => positions.includes(s.pos));
@@ -124,7 +130,7 @@ export default function SuccessionPlan() {
       {view === "zmiany" ? <TeamPlan onSlot={(pos, year) => setSel({ pos, year })} /> : view === "rok" ? <YearView slots={visible} onSlot={(pos, year) => setSel({ pos, year })} /> : (
         <section className="card">
           <div className="card-h">
-            <span className="sm muted">Kliknij kółko, żeby zobaczyć miejsce i kandydatów.</span>
+            <span className="sm muted plan-hint">Kliknij kółko, żeby zobaczyć miejsce i kandydatów.</span>
             <div className="legend">
               {STEPS.slice(1).map((st) => <span key={st.id}><i style={{ background: st.color }} />{st.short}</span>)}
               <span><i className="h" />wolne miejsca</span>

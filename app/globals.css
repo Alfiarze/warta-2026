@@ -1265,3 +1265,98 @@ i.cut { background: repeating-linear-gradient(135deg, #d6d6d0 0 3px, #f1f1ed 3px
 .st-f { grid-template-columns: minmax(0, 1fr) 260px 200px; }
 @media (max-width: 800px) { .st-two, .st-personas { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 800px) { .st-f { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+
+/* ---------- Telefon i PWA: pasek u góry, menu wysuwane z lewej ---------- */
+.mbar { display: none; }
+@media (max-width: 900px) {
+  .shell { display: block; }
+  .mbar { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 30; background: var(--navy); color: #fff;
+    padding: calc(8px + env(safe-area-inset-top)) 8px 8px; box-shadow: 0 2px 12px rgba(4, 36, 62, .18); }
+  .mbar-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; text-align: center; }
+  .mbar-t small { font-size: 11px; color: var(--lime); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .mbar-t b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mbar-btn { position: relative; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; }
+  .mbar-btn:active { background: rgba(255, 255, 255, .12); }
+  .mbar-btn svg { width: 24px; height: 24px; }
+  .mbar-badge { position: absolute; top: 5px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--gap); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; border: 2px solid var(--navy); }
+  .side { position: fixed; z-index: 62; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); height: auto; overflow-y: auto; transform: translateX(-104%); transition: transform .24s ease;
+    border-right: 1px solid var(--line); border-bottom: 0; gap: 22px; padding: calc(22px + env(safe-area-inset-top)) 14px calc(22px + env(safe-area-inset-bottom)); box-shadow: var(--shadow-lg); }
+  .side.open { transform: none; }
+  .side .nav { flex-direction: column; flex-wrap: nowrap; }
+  .side .nav-h { display: block; }
+  .side .nav a { padding: 11px 12px; font-size: 15px; }
+  .side-bg { position: fixed; inset: 0; z-index: 61; background: rgba(4, 36, 62, .35); animation: fade .2s; }
+  body.menu-open { overflow: hidden; }
+  .main { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+  .drawer { padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (max-width: 700px) { .main { gap: 20px; } .head .lead { font-size: 14.5px; } .title { font-size: 24px; } }
+
+/* ---------- Telefon: dopracowanie ekranów ---------- */
+.stage-mnav { display: none; }
+@media (max-width: 700px) {
+  /* Plan sukcesji */
+  .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { padding: 14px 14px; }
+  .stat b { font-size: 26px; }
+  .stat .sm { font-size: 12px; }
+  .viewtabs { margin-bottom: 0; gap: 10px; }
+  .viewtabs-l { width: 100%; overflow: visible; }
+  .viewtabs-l button { flex: 1; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 4px; text-align: center; }
+  .viewtabs-l button span { align-items: center; }
+  .viewtabs-l button b { font-size: 12.5px; }
+  .viewtabs .seg { max-width: 100%; margin-bottom: 4px; }
+  .plan-hint { display: none; }
+  .plan table { min-width: 760px; }
+  .plan th:first-child, .plan td.pos, .plan tfoot td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); width: 140px; box-shadow: 1px 0 0 var(--line-2); }
+  .plan td.pos b { font-size: 13px; line-height: 1.25; display: block; }
+  .plan td.pos span { display: none; }
+  /* Kandydaci: lista jako karty */
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .filters .field { min-width: 0; font-size: 12px; }
+  .filters .field:first-child { grid-column: 1 / -1; }
+  .filters select, .filters .finput { width: 100%; }
+  .plist { min-width: 0 !important; }
+  .plist thead { display: none; }
+  .plist tbody tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line-2); }
+  .plist td { display: block; padding: 0; border: 0; }
+  .plist td:first-child, .plist td:last-child { grid-column: 1 / -1; }
+  .plist td.pl-grad::before { content: "dyplom "; font-size: 12px; color: var(--ink-3); }
+  .plist td:last-child:has(.muted:only-child) { display: none; }
+  /* Program */
+  .unis.small { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 4px; scrollbar-width: none; }
+  .unis.small .uni { flex: 0 0 80%; scroll-snap-align: start; }
+  .pc-h { flex-wrap: wrap; }
+  .pc-t { flex: 1 1 calc(100% - 60px); }
+  .pc-h > .seats, .pc-h > .pc-big { width: 100%; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding-left: 54px; }
+  .pc-meta { gap: 8px 16px; }
+  .steps-wrap { overflow-x: auto; scrollbar-width: none; }
+}
+@media (max-width: 480px) {
+  /* Widoki zewnętrzne: powrót do panelu i przełącznik widoków u góry */
+  .stage-mnav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; position: sticky; top: 0; z-index: 20; background: var(--navy); padding: calc(8px + env(safe-area-inset-top)) 10px 8px; }
+  .stage-mnav a { flex: none; height: 32px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: #c9d6e3; text-decoration: none; }
+  .stage-mnav a.on { background: #fff; color: var(--navy); }
+  .stage-mnav .stage-back { color: var(--lime); }
+  .stage { display: block; }
+}
+@media (max-width: 700px) {
+  .card-h { flex-wrap: wrap; padding: 14px 16px; }
+  .yv-grid .ptile { height: auto; min-height: 64px; }
+  .drow { flex-wrap: wrap; }
+  .drow .mini-t { flex: 1 1 calc(100% - 44px); }
+  .drow-a { width: 100%; justify-content: flex-end; }
+  .ptile .cand-n { min-width: 0; }
+  .yv-sum { flex-wrap: wrap; }
+}
+@media (max-width: 480px) { .m-chat { z-index: 30; top: 0; } }
+
+/* Kod QR do aplikacji (na prezentację) */
+.qr-open { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed #c8cdd2; border-radius: 12px; background: transparent; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.qr-open:hover { border-color: var(--navy); color: var(--ink); background: var(--surface); }
+.qr-open svg { width: 18px; height: 18px; }
+.qr-modal { position: fixed; inset: 0; z-index: 90; background: rgba(4, 36, 62, .55); display: grid; place-items: center; padding: 20px; animation: fade .15s; }
+.qr-card { background: var(--surface); border-radius: 22px; padding: 28px 30px; max-width: 460px; width: 100%; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; box-shadow: var(--shadow-lg); }
+.qr-card img { width: min(340px, 80vw); height: auto; border-radius: 12px; border: 1px solid var(--line); }
+.qr-url { word-break: break-all; }
+@media (max-width: 900px) { .qr-open { display: none; } }
