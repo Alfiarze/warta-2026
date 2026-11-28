@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CITIES, EVENT_TYPES, PLANT, kmBetween, shortDate, type EventType } from "@/lib/mock";
-import type { ScoutState, Signal } from "@/lib/scout/types";
+import type { Engine, ScoutState, Signal } from "@/lib/scout/types";
 
 export type PlanInit = { city: string; type: EventType; title?: string; date?: string; signal?: string };
 
@@ -30,9 +30,14 @@ export function useSignals() {
   return { state: s, run, mark, load };
 }
 
+/** Skąd asystent bierze wyniki (lib/scout/run.ts → engine). */
+const ENGINE: Record<Engine, { name: string; lead: string }> = {
+  claude: { name: "Claude", lead: "Claude przeszukuje sieć" },
+  openrouter: { name: "OpenRouter", lead: "przeszukuje sieć przez OpenRouter" },
+  ddg: { name: "DuckDuckGo", lead: "przeszukuje DuckDuckGo" },
+};
 const when = (iso: string) => new Date(iso).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
-const engines = { openrouter: "OpenRouter", claude: "Claude", ddg: "DuckDuckGo" };
 
 export default function Scout({ sig, onPlan }: { sig: ReturnType<typeof useSignals>; onPlan: (p: PlanInit) => void }) {
   const [tab, setTab] = useState<Signal["status"]>("new");
@@ -60,12 +65,12 @@ export default function Scout({ sig, onPlan }: { sig: ReturnType<typeof useSigna
           <span className="eyebrow">Asystent AI · {state.schedule}</span>
           <h2 className="h2">Sygnały: gdzie warto się pokazać</h2>
           <p className="sm muted" style={{ margin: 0, maxWidth: 680 }}>
-            Asystent codziennie szuka przez {engines[state.engine]}: targi pracy i dni kariery na uczelniach partnerskich, konkursy i hackathony,
+            Codziennie {ENGINE[state.engine].lead}: targi pracy i dni kariery na uczelniach partnerskich, konkursy i hackathony,
             jarmarki i festyny w miastach, z których pochodzą kandydaci, targi edukacyjne w liceach. {state.aiReady ? "Odrzuca szum i zostawia konkretne okazje z datą, miastem i podpowiedzią, co zrobić." : null}
           </p>
           <span className="xs muted">
             {state.running ? "Szukam teraz… to trwa od jednej do kilku minut."
-              : last ? <>Ostatnio: {when(last.at)} · {engines[last.engine]} · {last.queries} wyszukiwań · {last.fresh} nowych źródeł · <b>{last.found} {last.found === 1 ? "sygnał" : "sygnałów"}</b></>
+              : last ? <>Ostatnio: {when(last.at)} · {ENGINE[last.engine].name}, {last.queries} wyszukiwań · {last.fresh} nowych źródeł · <b>{last.found} {last.found === 1 ? "sygnał" : "sygnałów"}</b></>
                 : "Jeszcze nie szukał."}
           </span>
           {last?.error && !state.running && <span className="xs" style={{ color: "var(--gap)" }}>{last.error}</span>}
@@ -76,7 +81,7 @@ export default function Scout({ sig, onPlan }: { sig: ReturnType<typeof useSigna
       {!state.aiReady && (
         <div className="box prio">
           <b className="sm">Tryb bez AI: DuckDuckGo i prosta reguła słów kluczowych</b>
-          <span className="sm">Wyszukiwanie z AI korzysta z tego samego klucza co czat: <code>OPENROUTER_API_KEY</code> w usłudze web.</span>
+          <span className="sm">Ustaw <code>OPENROUTER_API_KEY</code> w usłudze web (ten sam klucz co czat), uruchom serwis agentów z kluczem OpenRouter (<code>npm run agents</code>) albo ustaw <code>ANTHROPIC_API_KEY</code>, a asystent będzie szukał przez AI: odróżni przyszłe wydarzenie od relacji z zeszłego roku, wyciągnie datę i miasto, podpowie, co zrobić. DuckDuckGo potrafi odmawiać automatycznych zapytań.</span>
         </div>
       )}
 
