@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { COST_PER_HIRE, COST_TOTAL, DEPTS, STEPS, YEARS, cohort, onStep, slots, type Person, type Slot } from "@/lib/mock";
+import { taskRequest, useAutoDraft } from "@/lib/ai";
 import { VERDICT, aiKey, rankBy } from "@/lib/criteria";
 import { useAiMatch } from "./useAiMatch";
 import { A } from "@/lib/router";
@@ -49,6 +50,7 @@ function Overlap({ year, people, free }: { year: number; people: Person[]; free:
 
 export default function SuccessionPlan() {
   const { people, addTask, showTasks, say, tasks, done, positions: POSITIONS, staffMeta, criteria, thresh, changes } = useStore();
+  const autoDraft = useAutoDraft();
   const all = useMemo(() => slots(people, POSITIONS), [people, POSITIONS]);
   const [dept, setDept] = useState("");
   const [view, setView] = useState<"rok" | "tabela" | "zmiany">("tabela");
@@ -74,9 +76,12 @@ export default function SuccessionPlan() {
 
   const message = (s: Slot, p: Person) => {
     if (!hasMsg(p)) {
-      addTask({ person: p.id, pos: s.pos.id, slot: s.id, due: "w tym miesiącu", kind: "Kandydat na następcę", why: `Pasuje do: ${s.pos.name.toLowerCase()}, ${s.year}. ${p.home}, ${p.km} km.`,
-        action: "Zaproszenie do programu", channel: "E-mail",
-        message: `Cześć ${p.name.split(" ")[0]}! Szukamy na przyszłość ${s.pos.name.toLowerCase()}a z okolicy. ${p.step === "pula" ? "Zapraszamy do konkursu projektowego na Twojej uczelni" : p.step === "projekt" ? "Proponujemy płatną praktykę latem 2027 (5 200 zł brutto/mies.)" : "Chcemy porozmawiać o stypendium i etacie po obronie"}. Uczy ${s.pos.master?.name ?? "doświadczony inżynier"}. Odezwiesz się? Dominika, kadry Warty` });
+      const t = { person: p.id, pos: s.pos.id, slot: s.id, due: "w tym miesiącu", kind: "Kandydat na następcę", why: `Pasuje do: ${s.pos.name.toLowerCase()}, ${s.year}. ${p.home}, ${p.km} km.`,
+        action: "Zaproszenie do programu", channel: "E-mail" as const,
+        message: `Cześć ${p.name.split(" ")[0]}! Szukamy na przyszłość ${s.pos.name.toLowerCase()}a z okolicy. ${p.step === "pula" ? "Zapraszamy do konkursu projektowego na Twojej uczelni" : p.step === "projekt" ? "Proponujemy płatną praktykę latem 2027 (5 200 zł brutto/mies.)" : "Chcemy porozmawiać o stypendium i etacie po obronie"}. Uczy ${s.pos.master?.name ?? "doświadczony inżynier"}. Odezwiesz się? Dominika, kadry Warty` };
+      const id = addTask(t);
+      // Szablon wyżej podpowiada agentowi kolejny krok; agent dopasowuje treść do osoby.
+      autoDraft(id, taskRequest({ ...t, id }, p, POSITIONS, { current: t.message, instruction: "Napisz tę wiadomość od nowa pod tę osobę: użyj jednego konkretu z jej historii." }));
       say(`Wiadomość dla: ${p.name} czeka w sprawach`);
     }
     showTasks(s.pos.id);
