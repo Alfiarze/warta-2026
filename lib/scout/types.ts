@@ -21,6 +21,7 @@ export type Signal = {
 };
 
 export type Engine = "claude" | "openrouter" | "ddg";
+export type ScoutEngine = Engine;
 
 export type ScoutRun = { at: string; engine: Engine; queries: number; results: number; fresh: number; found: number; ai: boolean; error?: string };
 

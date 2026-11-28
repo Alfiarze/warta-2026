@@ -172,7 +172,7 @@ function Planning({ onPlan, onOpen, onCalendar }: { onPlan: (city: string, type:
             <span className="sm muted">Gdzie studiują, tam jedziemy w roku akademickim (targi, prelekcja). Skąd pochodzą, tam spotykamy się w święta i wakacje.</span>
           </div>
         </div>
-        <table className="people" style={{ minWidth: 860 }}>
+        <table className="people ctable" style={{ minWidth: 860 }}>
           <thead><tr><th>Miasto</th><th>Studiuje tu</th><th>Pochodzi stąd</th><th>Ostatnio byliśmy</th><th>Co dalej</th><th /></tr></thead>
           <tbody>
             {rows.map((r) => (

@@ -33,7 +33,7 @@ export function useSignals() {
 /** Skąd asystent bierze wyniki (lib/scout/run.ts → engine). */
 const ENGINE: Record<Engine, { name: string; lead: string }> = {
   claude: { name: "Claude", lead: "Claude przeszukuje sieć" },
-  openrouter: { name: "OpenRouter", lead: "przeszukuje sieć przez OpenRouter (agenci AI)" },
+  openrouter: { name: "OpenRouter", lead: "przeszukuje sieć przez OpenRouter" },
   ddg: { name: "DuckDuckGo", lead: "przeszukuje DuckDuckGo" },
 };
 const when = (iso: string) => new Date(iso).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -81,7 +81,7 @@ export default function Scout({ sig, onPlan }: { sig: ReturnType<typeof useSigna
       {!state.aiReady && (
         <div className="box prio">
           <b className="sm">Tryb bez AI: DuckDuckGo i prosta reguła słów kluczowych</b>
-          <span className="sm">Uruchom serwis agentów z kluczem OpenRouter (<code>npm run agents</code>, klucz w <code>agents/.env</code>) albo ustaw <code>ANTHROPIC_API_KEY</code>, a asystent będzie szukał przez AI: sam dobierze wyszukiwania, odróżni przyszłe wydarzenie od relacji z zeszłego roku, wyciągnie datę i miasto, podpowie, co zrobić. DuckDuckGo potrafi odmawiać automatycznych zapytań.</span>
+          <span className="sm">Ustaw <code>OPENROUTER_API_KEY</code> w usłudze web (ten sam klucz co czat), uruchom serwis agentów z kluczem OpenRouter (<code>npm run agents</code>) albo ustaw <code>ANTHROPIC_API_KEY</code>, a asystent będzie szukał przez AI: odróżni przyszłe wydarzenie od relacji z zeszłego roku, wyciągnie datę i miasto, podpowie, co zrobić. DuckDuckGo potrafi odmawiać automatycznych zapytań.</span>
         </div>
       )}
 

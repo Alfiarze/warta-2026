@@ -197,7 +197,7 @@ export default function Strategy() {
           </div>
           <section className="card" style={{ overflowX: "auto" }}>
             <div className="card-h"><div className="stack" style={{ gap: 2 }}><h2 className="h2">Mierniki komunikacji</h2><span className="xs muted">co kadry sprawdzają raz w miesiącu; wartości „teraz” liczą się z aplikacji</span></div></div>
-            <table className="people" style={{ minWidth: 640 }}>
+            <table className="people mtable" style={{ minWidth: 640 }}>
               <thead><tr><th>Miernik</th><th>Teraz</th><th>Cel na rok</th><th>Skąd dane</th></tr></thead>
               <tbody>
                 <tr><td className="sm">Uczestnicy wydarzeń w roku</td><td><b>{signups}</b></td><td>120</td><td className="xs muted">obecność i zapisy kodem QR</td></tr>

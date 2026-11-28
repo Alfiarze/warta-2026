@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { aiReady, judgeFound, searchWithClaude, type Found, type Verdict } from "./assess";
+import { aiReady, judgeFound, searchWithClaude, searchWithOpenRouter as searchDirect, type Found, type Verdict } from "./assess";
 import { Blocked, searchDdg } from "./ddg";
 import { agentsReady, searchWithOpenRouter } from "./openrouter";
 import { buildQueries } from "./queries";
@@ -53,13 +53,15 @@ export async function setStatus(id: string, status: Signal["status"]) {
 }
 
 /**
- * Skąd brać wyniki: z kluczem Anthropic szuka Claude, z działającym serwisem agentów (klucz OpenRouter)
- * szuka OpenRouter (web search), a bez żadnego z nich DuckDuckGo. SCOUT_SEARCH wymusza wybór.
+ * Skąd brać wyniki. SCOUT_SEARCH wymusza wybór. Domyślnie: OpenRouter, gdy w Next jest OPENROUTER_API_KEY
+ * (bezpośrednio, lib/openrouter); potem Claude z kluczem Anthropic; potem OpenRouter przez serwis agentów
+ * (agents/, klucz w agents/.env); na końcu DuckDuckGo.
  */
 async function engine(): Promise<Engine> {
   const forced = process.env.SCOUT_SEARCH as Engine | undefined;
   if (forced === "claude" || forced === "openrouter" || forced === "ddg") return forced;
-  if (aiReady()) return "claude";
+  if (process.env.OPENROUTER_API_KEY) return "openrouter";
+  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return "claude";
   return (await agentsReady()) ? "openrouter" : "ddg";
 }
 
@@ -112,9 +114,18 @@ export async function runScout(): Promise<ScoutRun> {
   try {
     const db = await load();
     const queries = buildQueries();
-    const verdicts = how === "claude" ? await viaClaude(queries, db, run, today)
-      : how === "openrouter" ? await viaOpenRouter(queries, db, run, today)
-      : await viaDdg(queries, db, run, today);
+    let verdicts: Verdict[];
+    if (how === "openrouter" && process.env.OPENROUTER_API_KEY) {
+      const result = await searchDirect(queries, today, new Set(Object.keys(db.seen)), key);
+      run.queries = queries.length;
+      run.results = result.results;
+      run.fresh = result.fresh;
+      verdicts = result.verdicts;
+    } else {
+      verdicts = how === "claude" ? await viaClaude(queries, db, run, today)
+        : how === "openrouter" ? await viaOpenRouter(queries, db, run, today)
+        : await viaDdg(queries, db, run, today);
+    }
     const have = new Set(db.signals.map((s) => key(s.url)));
     for (const v of verdicts) {
       const k = key(v.url);
