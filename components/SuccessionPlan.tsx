@@ -107,17 +107,17 @@ export default function SuccessionPlan() {
       <div className="viewtabs">
         <div className="viewtabs-l" role="tablist" aria-label="Widok planu">
           <button role="tab" aria-selected={view === "tabela"} className={view === "tabela" ? "on" : undefined} onClick={() => setView("tabela")}>
-            <IconTable /><span><b>Tabela stanowisk</b><small>braki w całym okresie 2027–2034</small></span>
+            <IconTable /><span><b>Tabela stanowisk</b><small>braki 2027–2034</small></span>
           </button>
           <button role="tab" aria-selected={view === "rok"} className={view === "rok" ? "on" : undefined} onClick={() => setView("rok")}>
-            <IconYear /><span><b>Rok po roku</b><small>kto odchodzi i kto go zastąpi</small></span>
+            <IconYear /><span><b>Rok po roku</b><small>kto odchodzi, kto zastąpi</small></span>
           </button>
           <button role="tab" aria-selected={view === "zmiany"} className={view === "zmiany" ? "on" : undefined} onClick={() => setView("zmiany")}>
-            <IconChange /><span><b>Zmiany w zespole</b><small>automatyzacja, rozwój, nowe stanowiska</small></span>
+            <IconChange /><span><b>Zmiany w zespole</b><small>automatyzacja i rozwój</small></span>
           </button>
         </div>
         <div className="seg" role="group" aria-label="Dział">
-          {["", ...DEPTS].map((d) => <button key={d} className={dept === d ? "on" : undefined} onClick={() => setDept(d)}>{d || "Wszystkie działy"}</button>)}
+          {["", ...DEPTS].map((d) => <button key={d} className={dept === d ? "on" : undefined} onClick={() => setDept(d)}>{d || "Wszystkie"}</button>)}
         </div>
       </div>
 
