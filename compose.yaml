@@ -1,4 +1,4 @@
-# Aplikacja + serwis agentów AI. Klucz OpenRouter: agents/.env (OPENROUTER_API_KEY=...).
+# Lokalnie: docker compose --env-file agents/.env up --build
 services:
   web:
     build: .
@@ -9,4 +9,6 @@ services:
     depends_on: [agents]
   agents:
     build: ./agents
-    env_file: [agents/.env]
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      WARTA_MODEL: ${WARTA_MODEL:-z-ai/glm-5.3-flash}

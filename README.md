@@ -21,7 +21,17 @@ npm run dev          # w drugim terminalu
 npm run agents:test  # testy walidatora szkiców (bez sieci)
 ```
 
-Gdzie działa: „Sprawy do wysłania” (Popraw z AI, Krócej, Cieplej, Formalniej), wiadomości w profilu kandydata (szkic od zera, odpowiedź na wiadomość studenta, poprawa notatki w gotową wiadomość) oraz nowe sprawy z planu sukcesji i „Gdzie szukać”: pojawia się szablon, a agent w tle podmienia go na szkic pod osobę. Agent nie może wymyślać liczb (kwot, dat, godzin) spoza faktów: walidator odsyła taki szkic do poprawki, a braki trafiają do listy „do sprawdzenia”. Model zmienisz przez `WARTA_MODEL`. W wersji statycznej (`npm run export`) AI jest wyłączone i zostają szablony. Docker: `docker compose up` (aplikacja + agenci).
+Gdzie działa: „Sprawy do wysłania” (Popraw z AI, Krócej, Cieplej, Formalniej), wiadomości w profilu kandydata (szkic od zera, odpowiedź na wiadomość studenta, poprawa notatki w gotową wiadomość) oraz nowe sprawy z planu sukcesji i „Gdzie szukać”: pojawia się szablon, a agent w tle podmienia go na szkic pod osobę. Agent nie może wymyślać liczb (kwot, dat, godzin) spoza faktów: walidator odsyła taki szkic do poprawki, a braki trafiają do listy „do sprawdzenia”. Model zmienisz przez `WARTA_MODEL`. W wersji statycznej (`npm run export`) AI jest wyłączone i zostają szablony.
+
+Docker lokalnie: `docker compose --env-file agents/.env up --build`.
+
+Coolify: wybierz **Docker Compose**, plik `/compose.yaml`, i ustaw `OPENROUTER_API_KEY` w zmiennych środowiskowych wdrożenia. Domena wskazuje usługę `web` na porcie `3000`. Compose uruchamia też `agents`; główny `Dockerfile` uruchamia wyłącznie `web`. Po wdrożeniu sprawdź połączenie z terminala kontenera `web`:
+
+```bash
+node -e "fetch(process.env.WARTA_AGENTS_URL + '/health').then(r => r.json()).then(console.log)"
+```
+
+`ok: true` oznacza, że `agents` odpowiada i ma skonfigurowany klucz. Ten test nie wykonuje płatnego zapytania do modelu.
 
 Nawigacja działa po `#` (np. `/#/tydzien`), więc całość to jedna strona.
 

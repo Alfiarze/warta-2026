@@ -18,7 +18,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ agent: string 
       signal: AbortSignal.timeout(agent === "chat" ? 120_000 : 60_000),
     });
     return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "application/json" } });
-  } catch {
-    return Response.json({ detail: "Serwis agentów AI nie działa (npm run agents)." }, { status: 503 });
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") {
+      return Response.json({ detail: "Przekroczono czas oczekiwania na odpowiedź AI. Spróbuj ponownie." }, { status: 504 });
+    }
+    return Response.json({ detail: "Nie można połączyć się z serwisem AI. Sprawdź, czy działa usługa agents i czy WARTA_AGENTS_URL wskazuje jej adres." }, { status: 503 });
   }
 }
