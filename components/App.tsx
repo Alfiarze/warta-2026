@@ -8,6 +8,7 @@ import PhoneStage from "./PhoneStage";
 import Flow from "./Flow";
 import SuccessionPlan from "./SuccessionPlan";
 import Staff from "./Staff";
+import Criteria from "./Criteria";
 import Profile from "./Profile";
 import Tasks from "./Tasks";
 import Ocena from "./phone/Ocena";
@@ -17,7 +18,7 @@ import Zapis from "./phone/Zapis";
 import { A, Router, useRoute } from "@/lib/router";
 import { StoreProvider, useStore } from "@/lib/store";
 
-const PANEL: Record<string, () => React.ReactElement> = { "/": SuccessionPlan, "/pracownicy": Staff, "/kandydaci": People, "/wydarzenia": Events, "/program": Flow };
+const PANEL: Record<string, () => React.ReactElement> = { "/": SuccessionPlan, "/pracownicy": Staff, "/kandydaci": People, "/wydarzenia": Events, "/program": Flow, "/kryteria": Criteria };
 const PHONE: Record<string, () => React.ReactElement> = { "/zapis": Zapis, "/student": Student, "/ocena": Ocena, "/uczelnia": Uczelnia };
 
 function Overlays() {

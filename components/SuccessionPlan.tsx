@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { COST_PER_HIRE, COST_TOTAL, DEPTS, STEPS, YEARS, cohort, onStep, rankFor, slots, type Person, type Slot } from "@/lib/mock";
+import { COST_PER_HIRE, COST_TOTAL, DEPTS, STEPS, YEARS, cohort, onStep, slots, type Person, type Slot } from "@/lib/mock";
 import { taskRequest, useAutoDraft } from "@/lib/ai";
+import { VERDICT, rankBy } from "@/lib/criteria";
 import { A } from "@/lib/router";
 import { useStore } from "@/lib/store";
 import PersonTile from "./PersonTile";
@@ -44,7 +45,7 @@ function Overlap({ year, people, free }: { year: number; people: Person[]; free:
 }
 
 export default function SuccessionPlan() {
-  const { people, addTask, showTasks, say, tasks, done, positions: POSITIONS, staffMeta } = useStore();
+  const { people, addTask, showTasks, say, tasks, done, positions: POSITIONS, staffMeta, criteria, thresh } = useStore();
   const autoDraft = useAutoDraft();
   const all = useMemo(() => slots(people, POSITIONS), [people, POSITIONS]);
   const [dept, setDept] = useState("");
@@ -58,7 +59,9 @@ export default function SuccessionPlan() {
   const selPos = POSITIONS.find((p) => p.id === sel?.pos);
   const selSlots = sel ? cell(sel.pos, sel.year) : [];
   const selOpen = selSlots.filter((s) => !s.person);
-  const ranked = selOpen[0] ? rankFor(selOpen[0], people) : [];
+  const scored = selOpen[0] ? rankBy(selOpen[0], people, criteria, "zast", thresh) : [];
+  const ranked = scored.map((r) => r.p);
+  const evalOf = (p: Person) => scored.find((r) => r.p.id === p.id)!.e;
   const hasMsg = (p: Person) => tasks.some((t) => t.person === p.id && !done.has(t.id));
 
   const message = (s: Slot, p: Person) => {
@@ -197,12 +200,12 @@ export default function SuccessionPlan() {
                     <PersonTile key={p.id} p={p} className={k === 0 ? "best" : ""}
                       meta={`${p.school} · dyplom ${p.grad} · ${p.home}, ${p.km} km · ${Math.max(0, sel.year - p.grad) ? `${sel.year - p.grad} ${lata(sel.year - p.grad)} z mistrzem` : "bez zakładki"}`}
                       right={<>
-                        {k === 0 && <span className="chip ok">najlepszy</span>}
+                        <span className={`chip v-${evalOf(p).verdict}`} title="Wynik według kryteriów dopasowania">{evalOf(p).total} pkt · {k === 0 && evalOf(p).verdict !== "no" ? "najlepszy" : VERDICT[evalOf(p).verdict]}</span>
                         <button className={`btn small ${hasMsg(p) ? "ghost" : "soft"}`} onClick={() => message(selOpen[0], p)}>{hasMsg(p) ? "Wiadomość gotowa" : "Przygotuj wiadomość"}</button>
                       </>} />
                   ))}
                   {!ranked.length && <span className="sm">Nikogo pasującego w programie ({cohort(sel.year)}). Zajrzyj do „Wydarzenia i wyjazdy”: tam widać, gdzie szukać.</span>}
-                  <span className="xs muted">Ranking: etap w programie, ocena opiekuna, odległość od zakładu. Następcę przypiszesz w widoku „Rok po roku”.</span>
+                  <span className="xs muted">Ranking według <A href="/kryteria" className="link">kryteriów dopasowania</A>: kompetencje, zaangażowanie, odległość od domu i czas z mistrzem. Następcę przypiszesz w widoku „Rok po roku”.</span>
                 </div>
               )}
             </div>

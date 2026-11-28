@@ -48,3 +48,6 @@ next-env.d.ts
 /agents/.venv/
 __pycache__/
 .pytest_cache/
+
+# sygnały asystenta AI
+/data/signals.json*

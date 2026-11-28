@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CITIES, EVENT_TYPES, MONTHS_NOM, PLANT, TODAY, UNIS, kmBetween, shortDate, type EventType, type Guest, type Person, type WEvent } from "@/lib/mock";
 import { useStore } from "@/lib/store";
 import LiveMap, { type MapMarker } from "./LiveMap";
+import Scout, { useSignals, type PlanInit } from "./Scout";
 import { Avatar, StepChip } from "./ui";
 
 const LAYERS = {
@@ -24,8 +25,10 @@ type Row = {
 };
 
 export default function Events() {
-  const [tab, setTab] = useState<"mapa" | "lista">("mapa");
-  const [form, setForm] = useState<{ city: string; type: EventType } | null>(null);
+  const [tab, setTab] = useState<"mapa" | "lista" | "ai">("mapa");
+  const [form, setForm] = useState<PlanInit | null>(null);
+  const sig = useSignals();
+  const fresh = sig.state && sig.state !== "off" ? sig.state.signals.filter((s) => s.status === "new").length : 0;
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(null); setForm(null); } };
@@ -44,12 +47,17 @@ export default function Events() {
           <div className="seg" role="group" aria-label="Widok">
             <button className={tab === "mapa" ? "on" : undefined} onClick={() => setTab("mapa")}>Mapa i planowanie</button>
             <button className={tab === "lista" ? "on" : undefined} onClick={() => setTab("lista")}>Kalendarz wydarzeń</button>
+            <button className={tab === "ai" ? "on" : undefined} onClick={() => setTab("ai")}>Asystent AI{fresh ? <span className="seg-n">{fresh}</span> : null}</button>
           </div>
           <button className="btn" onClick={() => setForm({ city: "Wieluń", type: "region" })}>+ Zaplanuj wydarzenie</button>
         </div>
       </div>
-      {tab === "mapa" ? <Planning onPlan={(city, type) => setForm({ city, type })} onOpen={(id) => setOpen(id)} onCalendar={() => setTab("lista")} /> : <List onOpen={setOpen} />}
-      {form && <EventForm init={form} onClose={() => setForm(null)} onSaved={(id) => { setForm(null); setTab("lista"); setOpen(id); }} />}
+      {tab === "mapa" ? <Planning onPlan={(city, type) => setForm({ city, type })} onOpen={(id) => setOpen(id)} onCalendar={() => setTab("lista")} />
+        : tab === "ai" ? <Scout sig={sig} onPlan={setForm} /> : <List onOpen={setOpen} />}
+      {form && <EventForm init={form} onClose={() => setForm(null)} onSaved={(id) => {
+        if (form.signal) sig.mark(form.signal, "planned");
+        setForm(null); setTab("lista"); setOpen(id);
+      }} />}
       {open && <EventDrawer id={open} onClose={() => setOpen(null)} />}
     </>
   );
@@ -321,15 +329,16 @@ function EventDrawer({ id, onClose }: { id: string; onClose: () => void }) {
 
 /* ---------- Nowe wydarzenie ---------- */
 
-function EventForm({ init, onClose, onSaved }: { init: { city: string; type: EventType }; onClose: () => void; onSaved: (id: string) => void }) {
+function EventForm({ init, onClose, onSaved }: { init: PlanInit; onClose: () => void; onSaved: (id: string) => void }) {
   const { addEvent, events, say } = useStore();
-  const [f, setF] = useState({ title: "", type: init.type, city: init.city, date: "2027-03-15", capacity: 40 });
+  const [f, setF] = useState({ title: init.title ?? "", type: init.type, city: init.city, date: init.date ?? "2027-03-15", capacity: 40 });
+  const cities = CITIES[init.city] ? Object.keys(CITIES) : [init.city, ...Object.keys(CITIES)];
   return (
     <>
       <div className="drawer-bg" onClick={onClose} />
       <aside className="drawer" aria-label="Nowe wydarzenie">
         <div className="drawer-h">
-          <div style={{ flex: 1 }}><span className="eyebrow">Nowe wydarzenie</span><h2 className="title" style={{ fontSize: 21 }}>{f.city}</h2></div>
+          <div style={{ flex: 1 }}><span className="eyebrow">{init.signal ? "Nowe wydarzenie z sygnału asystenta" : "Nowe wydarzenie"}</span><h2 className="title" style={{ fontSize: 21 }}>{f.city}</h2></div>
           <button className="x" onClick={onClose} aria-label="Zamknij">×</button>
         </div>
         <form className="drawer-b" onSubmit={(e) => {
@@ -341,7 +350,7 @@ function EventForm({ init, onClose, onSaved }: { init: { city: string; type: Eve
         }}>
           <label className="field">Tytuł<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={`${EVENT_TYPES[f.type].label}: ${f.city}`} /></label>
           <label className="field">Rodzaj<select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as EventType })}>{(Object.keys(EVENT_TYPES) as EventType[]).map((k) => <option key={k} value={k}>{EVENT_TYPES[k].label}</option>)}</select></label>
-          <label className="field">Miasto<select value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })}>{Object.keys(CITIES).map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="field">Miasto<select value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })}>{cities.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label className="field">Data<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
           <label className="field">Liczba miejsc<input type="number" value={f.capacity} onChange={(e) => setF({ ...f, capacity: +e.target.value })} /></label>
           <span className="xs muted">{EVENT_TYPES[f.type].effect}</span>

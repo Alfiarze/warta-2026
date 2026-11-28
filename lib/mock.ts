@@ -65,23 +65,25 @@ export type Person = {
   id: string; name: string; home: string; km: number; school: string; field: string; year: string; grad: number;
   step: Step; slot?: string; last: string; lastWhen: string; score?: number; hire?: boolean; note?: string;
   history: [string, string][]; email?: string; notes?: string[];
+  /** Koło naukowe, uprawnienia, deklaracja przeprowadzki: dane do kryteriów dopasowania. */
+  club?: string; certs?: string[]; relocate?: boolean;
 };
 
 /** slot = `${positionId}-${rok}`; jeden następca na jedno zwalniane miejsce. */
 export const PEOPLE: Person[] = [
-  { id: "bartosz", name: "Bartosz Lewandowski", home: "Radomsko", km: 42, school: "AGH", field: "Automatyka", year: "V rok", grad: 2027, step: "stypendium", slot: "cs-2027",
+  { id: "bartosz", certs: ["SEP G1", "SEP E1"], notes: ["Chce zostać w regionie, rodzina w Radomsku"],  name: "Bartosz Lewandowski", home: "Radomsko", km: 42, school: "AGH", field: "Automatyka", year: "V rok", grad: 2027, step: "stypendium", slot: "cs-2027",
     last: "Podpisał umowę stypendialną", lastWhen: "miesiąc temu", score: 5, hire: true,
     history: [["paź 2026", "Umowa stypendialna, 1 500 zł/mies., 2 lata pracy"], ["wrz 2026", "Ocena opiekuna 5/5, „zatrudniłbym: tak”"], ["lip 2026", "Płatna praktyka, centralna sterownia"], ["kwi 2026", "Konkurs projektowy AGH, wskazany przez prowadzącego"]] },
-  { id: "julia", name: "Julia Wójcik", home: "Pajęczno", km: 14, school: "AGH", field: "Inżynieria materiałowa", year: "IV rok", grad: 2027, step: "stypendium", slot: "lab-2028",
+  { id: "julia", club: "Koło naukowe materiałów budowlanych AGH",  name: "Julia Wójcik", home: "Pajęczno", km: 14, school: "AGH", field: "Inżynieria materiałowa", year: "IV rok", grad: 2027, step: "stypendium", slot: "lab-2028",
     last: "Temat pracy: dodatki mineralne do klinkieru", lastWhen: "2 tyg. temu", score: 4, hire: true,
     history: [["lis 2026", "Temat pracy inżynierskiej na danych z laboratorium"], ["paź 2026", "Umowa stypendialna"], ["sie 2026", "Płatna praktyka w laboratorium, ocena 4/5"]] },
-  { id: "weronika", name: "Weronika Kaczmarek", home: "Wieluń", km: 24, school: "PŁ", field: "Automatyka i robotyka", year: "IV rok", grad: 2027, step: "praktyka", slot: "prz-2029",
+  { id: "weronika", certs: ["SEP G1"],  name: "Weronika Kaczmarek", home: "Wieluń", km: 24, school: "PŁ", field: "Automatyka i robotyka", year: "IV rok", grad: 2027, step: "praktyka", slot: "prz-2029",
     last: "Ocena opiekuna 5/5, „zatrudniłbym: tak”", lastWhen: "2 mies. temu", score: 5, hire: true,
     history: [["wrz 2026", "Ocena opiekuna 5/5"], ["lip 2026", "Płatna praktyka, przemiał"], ["kwi 2026", "Konkurs projektowy PŁ, 2. miejsce"]] },
-  { id: "pawel", name: "Paweł Grabowski", home: "Sieradz", km: 55, school: "AGH", field: "Górnictwo i geologia", year: "V rok", grad: 2027, step: "projekt", slot: "kam-2027",
+  { id: "pawel", club: "Koło górnicze AGH",  name: "Paweł Grabowski", home: "Sieradz", km: 55, school: "AGH", field: "Górnictwo i geologia", year: "V rok", grad: 2027, step: "projekt", slot: "kam-2027",
     last: "Praca dyplomowa o złożu Warty", lastWhen: "miesiąc temu",
     history: [["paź 2026", "Temat pracy: eksploatacja złoża wapienia"], ["maj 2026", "Wskazany przez promotora"]] },
-  { id: "dawid", name: "Dawid Krawczyk", home: "Łódź", km: 95, school: "PŁ", field: "Elektrotechnika", year: "III rok", grad: 2028, step: "praktyka", slot: "eur-2029",
+  { id: "dawid", certs: ["SEP G1"], relocate: true,  name: "Dawid Krawczyk", home: "Łódź", km: 95, school: "PŁ", field: "Elektrotechnika", year: "III rok", grad: 2028, step: "praktyka", slot: "eur-2029",
     last: "Ocena opiekuna 4/5", lastWhen: "4 mies. temu", score: 4, hire: true,
     history: [["sie 2026", "Płatna praktyka, rozdzielnie SN, nocleg w Działoszynie"]] },
   { id: "zuzanna", name: "Zuzanna Dąbrowska", home: "Trębaczew", km: 1, school: "PŁ", field: "Inżynieria chemiczna", year: "II rok", grad: 2029, step: "projekt", slot: "tp-2030",
@@ -90,21 +92,21 @@ export const PEOPLE: Person[] = [
   { id: "michal", name: "Michał Zieliński", home: "Wieluń", km: 24, school: "PŁ", field: "Zarządzanie i inżynieria produkcji", year: "II rok", grad: 2029, step: "praktyka", slot: "prz-2032",
     last: "Cisza od praktyki", lastWhen: "3 mies. temu", score: 4,
     history: [["sie 2026", "Płatna praktyka, planowanie produkcji, ocena 4/5"], ["kwi 2026", "Konkurs projektowy PŁ"]] },
-  { id: "kacper", name: "Kacper Nowak", home: "Działoszyn", km: 6, school: "PŁ", field: "Automatyka i robotyka", year: "III rok", grad: 2028, step: "projekt",
+  { id: "kacper", club: "Koło naukowe automatyki przemysłowej PŁ", notes: ["Chce wrócić do Działoszyna po studiach"],  name: "Kacper Nowak", home: "Działoszyn", km: 6, school: "PŁ", field: "Automatyka i robotyka", year: "III rok", grad: 2028, step: "projekt",
     last: "1. miejsce w konkursie PŁ, wskazany przez prowadzącą", lastWhen: "3 dni temu",
     history: [["lis 2026", "Konkurs projektowy PŁ: sterowanie młynem cementu, 1. miejsce"], ["gru 2025", "Święta w domu, zapis kodem QR"]] },
-  { id: "igor", name: "Igor Mazur", home: "Działoszyn", km: 5, school: "AGH", field: "Inżynieria materiałowa", year: "III rok", grad: 2028, step: "pula",
+  { id: "igor", club: "Koło ceramiki i materiałów budowlanych AGH",  name: "Igor Mazur", home: "Działoszyn", km: 5, school: "AGH", field: "Inżynieria materiałowa", year: "III rok", grad: 2028, step: "pula",
     last: "Napisał sam: pyta o praktykę w laboratorium", lastWhen: "wczoraj",
     history: [["lis 2026", "Wiadomość: praktyka w laboratorium latem 2027?"], ["gru 2025", "Święta w domu"]] },
   { id: "ola", name: "Ola Piotrowska", home: "Pajęczno", km: 14, school: "PCz", field: "Mechatronika", year: "II rok", grad: 2029, step: "pula",
     last: "Zapis kodem QR na targach PCz", lastWhen: "2 tyg. temu", history: [["lis 2026", "Targi PCz, zapis kodem QR"]] },
-  { id: "hania", name: "Hanna Wiśniewska", home: "Wieluń", km: 24, school: "PŁ", field: "Automatyka i robotyka", year: "I rok", grad: 2030, step: "pula",
+  { id: "hania", notes: ["Chce pracować w regionie po studiach"],  name: "Hanna Wiśniewska", home: "Wieluń", km: 24, school: "PŁ", field: "Automatyka i robotyka", year: "I rok", grad: 2030, step: "pula",
     last: "Autokar do domu na Wszystkich Świętych", lastWhen: "4 tyg. temu", history: [["paź 2026", "Autokar Łódź → Wieluń"], ["cze 2026", "Lekcja w centralnej sterowni (klasa mat-fiz)"]] },
-  { id: "natalia", name: "Natalia Kamińska", home: "Częstochowa", km: 40, school: "PCz", field: "Mechanika i budowa maszyn", year: "I rok", grad: 2030, step: "pula",
+  { id: "natalia", club: "Koło robotyki PCz",  name: "Natalia Kamińska", home: "Częstochowa", km: 40, school: "PCz", field: "Mechanika i budowa maszyn", year: "I rok", grad: 2030, step: "pula",
     last: "Zapis kodem QR na targach PCz", lastWhen: "5 mies. temu", history: [["cze 2026", "Targi PCz"]] },
-  { id: "szymon", name: "Szymon Wróbel", home: "Radomsko", km: 42, school: "PCz", field: "Energetyka", year: "I rok", grad: 2030, step: "pula",
+  { id: "szymon", club: "Koło energetyki PCz",  name: "Szymon Wróbel", home: "Radomsko", km: 42, school: "PCz", field: "Energetyka", year: "I rok", grad: 2030, step: "pula",
     last: "Zapis kodem QR", lastWhen: "4 mies. temu", history: [["lip 2026", "Targi PCz"]] },
-  { id: "jakub", name: "Jakub Duda", home: "Kraków", km: 190, school: "AGH", field: "Automatyka", year: "II rok", grad: 2029, step: "pula",
+  { id: "jakub", notes: ["Szuka pracy w Krakowie albo za granicą"],  name: "Jakub Duda", home: "Kraków", km: 190, school: "AGH", field: "Automatyka", year: "II rok", grad: 2029, step: "pula",
     last: "Zapis kodem QR na targach AGH", lastWhen: "6 mies. temu", history: [["maj 2026", "Targi AGH"]] },
   { id: "tomek", name: "Tomasz Lis", home: "Wieluń", km: 24, school: "PŁ", field: "Elektrotechnika", year: "I rok", grad: 2030, step: "pula",
     last: "Święta w domu, zapis kodem QR", lastWhen: "11 mies. temu", history: [["gru 2025", "Święta w domu"]] },
