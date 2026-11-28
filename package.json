@@ -9,11 +9,13 @@
     "export": "EXPORT=1 next build && node scripts/relativize.mjs out"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "leaflet": "^1.9.4",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.12",

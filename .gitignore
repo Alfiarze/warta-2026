@@ -42,3 +42,6 @@ next-env.d.ts
 
 # baza SQLite
 /data/*.db*
+
+# sygnały asystenta AI
+/data/signals.json*

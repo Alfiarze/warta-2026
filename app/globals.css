@@ -984,3 +984,21 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .cond { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--tone); box-shadow: var(--shadow); }
 .cond-c { background: var(--surface); }
 .cond-c.give { background: #f7fbf2; }
+
+/* ---------- Asystent AI: sygnały pod wydarzenia ---------- */
+.seg-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--gap); color: #fff; font-size: 11px; font-weight: 700; }
+.scout-h { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.scout-h .btn[disabled] { opacity: .7; cursor: progress; }
+.spin { width: 13px; height: 13px; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sigrow { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.sigrow .datebox { flex: none; }
+.sigrow .link { align-self: flex-start; }
+.sig-a { flex: none; align-items: stretch; }
+.scout-q { margin: 0; padding: 14px 22px 16px 40px; columns: 2 280px; column-gap: 28px; }
+.scout-q li { margin-bottom: 4px; break-inside: avoid; }
+code { font-size: .92em; background: var(--sunken); padding: 1px 5px; border-radius: 5px; }
+@media (max-width: 640px) {
+  .sigrow { flex-wrap: wrap; }
+  .sig-a { flex-direction: row; width: 100%; }
+}
