@@ -4,6 +4,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import { EVENTS0, PEOPLE, POSITIONS, PRACTICES0, TASKS, type Guest, type Person, type Position, type Practice, type Proposal, type Step, type Task, type WEvent } from "./mock";
 import type { ImportResult } from "./importer";
 import { CRITERIA0, THRESH0, type AiResult, type Criterion } from "./criteria";
+import { applyChanges, suggest, type Change, type ChangeStatus } from "./changes";
 import { MAP0, META0, OVERRIDES0, STAFF0, forecast, norm, outsOf, withOuts, type Employee, type Forecast, type Override, type StaffMeta } from "./staff";
 
 /** Stan prototypu w pamięci przeglądarki: zmiany widać we wszystkich zakładkach do odświeżenia strony. */
@@ -46,6 +47,12 @@ type Store = {
   forecast: Forecast[];
   /** Stanowiska planu z liczbą zwalnianych miejsc wyliczoną z eksportu (zamiast danych przykładowych). */
   positions: Position[];
+  /** Plan przed zmianami w zespole (same zastępstwa z eksportu kadr). */
+  basePositions: Position[];
+  /** Zmiany w zespole: propozycje asystenta i AI oraz zmiany dodane przez kadry, ze statusem. */
+  changes: (Change & { status: ChangeStatus })[];
+  setChangeStatus: (id: string, s: ChangeStatus) => void;
+  addChanges: (c: Change[], s?: ChangeStatus) => void;
   /** Karta kryteriów dopasowania (edytowalna w zakładce „Kryteria dopasowania”). */
   criteria: Criterion[];
   setCriteria: (c: Criterion[]) => void;
@@ -89,7 +96,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [overrides, setOverrides] = useState<Record<string, Override>>(OVERRIDES0);
   const [titleMap, setTitleMap] = useState<Record<string, string>>(MAP0);
   const fc = useMemo(() => forecast(staff, overrides, titleMap), [staff, overrides, titleMap]);
-  const positions = useMemo(() => withOuts(outsOf(fc)), [fc]);
+  const basePositions = useMemo(() => withOuts(outsOf(fc)), [fc]);
+  const [custom, setCustom] = useState<Change[]>([]);
+  const [chStatus, setChStatus] = useState<Record<string, ChangeStatus>>({});
+  const taken = useMemo(() => new Set(people.flatMap((p) => (p.slot ? [p.slot] : []))), [people]);
+  // Propozycje liczymy raz z planu startowego, żeby nie znikały przy przypisywaniu następców.
+  const seed = useMemo(() => suggest(basePositions, taken), [basePositions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changes = useMemo(() => [...seed, ...custom].map((c) => ({ ...c, status: chStatus[c.id] ?? "proposed" })), [seed, custom, chStatus]);
+  const positions = useMemo(() => applyChanges(basePositions, changes.filter((c) => c.status === "accepted"), taken), [basePositions, changes, taken]);
 
   const value = useMemo<Store>(() => ({
     people,
@@ -160,13 +174,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     forecast: fc,
     positions,
+    basePositions,
+    changes,
+    setChangeStatus: (id, st) => setChStatus((m) => ({ ...m, [id]: st })),
+    addChanges: (cs, st = "proposed") => {
+      setCustom((xs) => [...xs, ...cs.filter((c) => !xs.some((x) => x.id === c.id))]);
+      if (st !== "proposed") setChStatus((m) => ({ ...m, ...Object.fromEntries(cs.map((c) => [c.id, st])) }));
+    },
     criteria,
     setCriteria,
     thresh,
     setThresh,
     aiScores,
     mergeAi: (r) => setAiScores((m) => ({ ...m, ...r })),
-  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices, messages, staff, staffMeta, overrides, titleMap, fc, positions, criteria, thresh, aiScores]);
+  }), [people, priority, tasks, done, later, tasksOpen, toast, profile, events, practices, messages, staff, staffMeta, overrides, titleMap, fc, positions, basePositions, changes, criteria, thresh, aiScores]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

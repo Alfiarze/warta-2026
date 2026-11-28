@@ -34,6 +34,8 @@ export type Position = {
   id: string; name: string; dept: string; fields: string[]; critical?: boolean;
   master: { name: string; years: number; role: string; confirmed: boolean } | null;
   out: Record<number, number>;
+  /** Zmiany w zespole: miejsca, których nie zastępujemy (cut), nowe miejsca (add), stanowisko dodane w planie (isNew). */
+  cut?: Record<number, number>; add?: Record<number, number>; isNew?: boolean;
 };
 
 /**
@@ -134,7 +136,8 @@ export function stay(km: number) {
   return { label: "spoza regionu", tone: "muted" as const };
 }
 
-export type Slot = { id: string; pos: Position; year: number; idx: number; person?: Person };
+/** kind: "nowe" = nowe miejsce z planu zmian (rekrutacja), inaczej zastępstwo po odejściu. */
+export type Slot = { id: string; pos: Position; year: number; idx: number; person?: Person; kind?: "nowe" };
 
 /** Wszystkie zwalniane miejsca: stanowisko × rok × kolejne odejście. */
 export function slots(people: Person[] = PEOPLE, positions: Position[] = POSITIONS): Slot[] {
@@ -144,6 +147,10 @@ export function slots(people: Person[] = PEOPLE, positions: Position[] = POSITIO
       for (let i = 0; i < (pos.out[y] ?? 0); i++) {
         const id = `${pos.id}-${y}${i ? `-${i + 1}` : ""}`;
         out.push({ id, pos, year: y, idx: i, person: people.find((p) => p.slot === id) });
+      }
+      for (let i = 0; i < (pos.add?.[y] ?? 0); i++) {
+        const id = `${pos.id}-${y}-n${i + 1}`;
+        out.push({ id, pos, year: y, idx: (pos.out[y] ?? 0) + i, person: people.find((p) => p.slot === id), kind: "nowe" });
       }
     }
   }

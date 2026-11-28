@@ -50,9 +50,9 @@ function SlotTile({ s }: { s: Slot }) {
       <Silhouette ok={!!s.person} />
       <span className="cand-n">
         <b className="sm">{s.pos.name}</b>
-        <span className="xs muted">{s.pos.dept}{s.pos.master ? ` · uczy ${s.pos.master.name}, ${s.pos.master.years} lat stażu` : " · mistrz do wskazania"}</span>
+        <span className="xs muted">{s.pos.dept}{s.kind === "nowe" ? " · nowe miejsce z planu zmian" : s.pos.master ? ` · uczy ${s.pos.master.name}, ${s.pos.master.years} lat stażu` : " · mistrz do wskazania"}</span>
       </span>
-      <span className={`chip ${s.person ? "ok" : "gap"}`}>{s.person ? "ma następcę" : "wolne"}</span>
+      <span className={`chip ${s.person ? "ok" : s.kind === "nowe" ? "ok" : "gap"}`}>{s.person ? "ma następcę" : s.kind === "nowe" ? "nowe miejsce" : "wolne"}</span>
     </div>
   );
 }
@@ -78,7 +78,7 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
   const used = new Set<string>();
   const pairs = out.map((s) => {
     if (s.person) { used.add(s.person.id); return { s, p: s.person, kind: "ok" as const }; }
-    const best = rankBy(s, cands, criteria, "zast", thresh, aiScores).map((r) => r.p).find((p) => !used.has(p.id));
+    const best = rankBy(s, cands, criteria, s.kind === "nowe" ? "nowe" : "zast", thresh, aiScores).map((r) => r.p).find((p) => !used.has(p.id));
     if (best) { used.add(best.id); return { s, p: best, kind: "prop" as const }; }
     return { s, p: undefined, kind: "gap" as const };
   });
@@ -114,7 +114,7 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
 
       <div className={`yv-grid${matched ? " matched" : ""}`}>
         <div className="yv-head">
-          <span className="eyebrow">Odchodzą w {year}</span>
+          <span className="eyebrow">{out.some((s) => s.kind === "nowe") ? `Do obsadzenia w ${year}` : `Odchodzą w ${year}`}</span>
           <b className="yv-head-c">{out.length} {out.length === 1 ? "miejsce" : "miejsca"}</b>
           <span className="xs muted">{out.filter((s) => s.person).length} z następcą</span>
         </div>
@@ -143,7 +143,7 @@ export default function YearView({ slots, onSlot }: { slots: Slot[]; onSlot: (po
                   {p ? (
                     <PersonTile p={p} className={`${kind} pop`} meta={`${p.school} · ${p.home}, ${p.km} km${p.hire ? " · „zatrudniłbym”" : ""}`}
                       right={<>
-                        <span className={`score ${kind}`}><CountUp to={evaluate(p, s, criteria, "zast", thresh, aiScores[aiKey(s.pos.id, p.id)]).total} delay={i * STEP_MS + 650} /></span>
+                        <span className={`score ${kind}`}><CountUp to={evaluate(p, s, criteria, s.kind === "nowe" ? "nowe" : "zast", thresh, aiScores[aiKey(s.pos.id, p.id)]).total} delay={i * STEP_MS + 650} /></span>
                         {kind === "prop" && <button className="btn small" onClick={() => assign(s, p)}>Przypisz</button>}
                       </>} />
                   ) : (

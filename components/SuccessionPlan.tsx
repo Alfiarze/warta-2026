@@ -9,8 +9,11 @@ import { useStore } from "@/lib/store";
 import PersonTile from "./PersonTile";
 import { tys } from "./ui";
 import YearView from "./YearView";
+import TeamPlan from "./TeamPlan";
+import { KIND } from "@/lib/changes";
 
 const IconYear = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h10M4 17h6" /><circle cx="18" cy="16" r="3" /></svg>);
+const IconChange = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="8" r="3" /><path d="M2.5 19c.6-3.3 2.8-5.2 5.5-5.2M16 4v8M12 8h8M14 19h7" /></svg>);
 const IconTable = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 4v16" /></svg>);
 
 const shortPl = (iso: string) => iso.split("-").reverse().join(".");
@@ -45,10 +48,10 @@ function Overlap({ year, people, free }: { year: number; people: Person[]; free:
 }
 
 export default function SuccessionPlan() {
-  const { people, addTask, showTasks, say, tasks, done, positions: POSITIONS, staffMeta, criteria, thresh } = useStore();
+  const { people, addTask, showTasks, say, tasks, done, positions: POSITIONS, staffMeta, criteria, thresh, changes } = useStore();
   const all = useMemo(() => slots(people, POSITIONS), [people, POSITIONS]);
   const [dept, setDept] = useState("");
-  const [view, setView] = useState<"rok" | "tabela">("tabela");
+  const [view, setView] = useState<"rok" | "tabela" | "zmiany">("tabela");
   const [sel, setSel] = useState<{ pos: string; year: number } | null>(null);
 
   const positions = POSITIONS.filter((p) => !dept || p.dept === dept);
@@ -59,7 +62,11 @@ export default function SuccessionPlan() {
   const selSlots = sel ? cell(sel.pos, sel.year) : [];
   const selOpen = selSlots.filter((s) => !s.person);
   const ai = useAiMatch();
-  const scored = selOpen[0] ? rankBy(selOpen[0], people, criteria, "zast", thresh, ai.scores) : [];
+  const prof = selOpen[0]?.kind === "nowe" ? "nowe" : "zast";
+  const scored = selOpen[0] ? rankBy(selOpen[0], people, criteria, prof, thresh, ai.scores) : [];
+  const selChanges = sel ? changes.filter((c) => c.status === "accepted" && c.pos === sel.pos && c.year === sel.year) : [];
+  const selNew = selSlots.filter((s) => s.kind === "nowe");
+  const nNew = visible.filter((s) => s.kind === "nowe").length;
   const aiOf = (p: Person) => (selPos ? ai.scores[aiKey(selPos.id, p.id)] : undefined);
   const ranked = scored.map((r) => r.p);
   const evalOf = (p: Person) => scored.find((r) => r.p.id === p.id)!.e;
@@ -86,7 +93,7 @@ export default function SuccessionPlan() {
       </div>
 
       <div className="stats">
-        <div className="card stat"><span className="eyebrow">Zwalniane miejsca</span><b>{visible.length}</b><span className="sm muted">stanowiska inżynierskie do 2034 · <A href="/pracownicy" className="link">z eksportu kadr {shortPl(staffMeta.date)}</A></span></div>
+        <div className="card stat"><span className="eyebrow">Miejsca do obsadzenia</span><b>{visible.length}</b><span className="sm muted">{nNew ? `${visible.length - nNew} po odejściach + ${nNew} nowe` : "stanowiska inżynierskie do 2034"} · <A href="/pracownicy" className="link">z eksportu kadr {shortPl(staffMeta.date)}</A></span></div>
         <div className="card stat ok"><span className="eyebrow">Obsadzone</span><b>{filled}</b><span className="sm muted">mają następcę z programu</span></div>
         <div className="card stat gap"><span className="eyebrow">Wolne</span><b>{visible.length - filled}</b><span className="sm muted">miejsc bez następcy</span></div>
         <div className="card stat dark"><span className="eyebrow">Koszt programu</span><b>{tys(COST_TOTAL)}</b><span className="sm muted">rocznie · ok. {tys(COST_PER_HIRE)} na zatrudnionego inżyniera</span></div>
@@ -100,19 +107,24 @@ export default function SuccessionPlan() {
           <button role="tab" aria-selected={view === "rok"} className={view === "rok" ? "on" : undefined} onClick={() => setView("rok")}>
             <IconYear /><span><b>Rok po roku</b><small>kto odchodzi i kto go zastąpi</small></span>
           </button>
+          <button role="tab" aria-selected={view === "zmiany"} className={view === "zmiany" ? "on" : undefined} onClick={() => setView("zmiany")}>
+            <IconChange /><span><b>Zmiany w zespole</b><small>automatyzacja, rozwój, nowe stanowiska</small></span>
+          </button>
         </div>
         <div className="seg" role="group" aria-label="Dział">
           {["", ...DEPTS].map((d) => <button key={d} className={dept === d ? "on" : undefined} onClick={() => setDept(d)}>{d || "Wszystkie działy"}</button>)}
         </div>
       </div>
 
-      {view === "rok" ? <YearView slots={visible} onSlot={(pos, year) => setSel({ pos, year })} /> : (
+      {view === "zmiany" ? <TeamPlan onSlot={(pos, year) => setSel({ pos, year })} /> : view === "rok" ? <YearView slots={visible} onSlot={(pos, year) => setSel({ pos, year })} /> : (
         <section className="card">
           <div className="card-h">
             <span className="sm muted">Kliknij kółko, żeby zobaczyć miejsce i kandydatów.</span>
             <div className="legend">
               {STEPS.slice(1).map((st) => <span key={st.id}><i style={{ background: st.color }} />{st.short}</span>)}
               <span><i className="h" />wolne miejsca</span>
+              <span><i className="h nowe" />nowe miejsca</span>
+              <span><i className="h cutl" />bez zastępstwa</span>
             </div>
           </div>
           <div className="plan">
@@ -121,11 +133,15 @@ export default function SuccessionPlan() {
               <tbody>
                 {positions.map((p) => (
                   <tr key={p.id}>
-                    <td className="pos"><b>{p.name}</b><span>{p.dept} · mistrz: {p.master ? `${p.master.name}, ${p.master.years} lat` : "brak"}</span></td>
+                    <td className="pos"><b>{p.name}{p.isNew && <span className="chip ok" style={{ marginLeft: 6, height: 20 }}>nowe</span>}</b><span>{p.dept} · {p.isNew ? "nowe stanowisko z planu zmian" : `mistrz: ${p.master ? `${p.master.name}, ${p.master.years} lat` : "brak"}`}</span></td>
                     {YEARS.map((y) => {
                       const c = cell(p.id, y);
-                      if (!c.length) return <td key={y}><div className="cell empty" aria-hidden="true" /></td>;
-                      const free = c.filter((s) => !s.person).length;
+                      const cutN = p.cut?.[y] ?? 0;
+                      const cutWhy = changes.filter((x) => x.status === "accepted" && x.pos === p.id && x.year === y && x.kind !== "nowe").map((x) => `${KIND[x.kind].name}: ${x.title}`).join("\n");
+                      if (!c.length && !cutN) return <td key={y}><div className="cell empty" aria-hidden="true" /></td>;
+                      if (!c.length) return <td key={y}><div className="cell"><span className="cutm" title={cutWhy}>−</span></div></td>;
+                      const free = c.filter((s) => !s.person && s.kind !== "nowe").length;
+                      const freeNew = c.filter((s) => !s.person && s.kind === "nowe").length;
                       const on = sel?.pos === p.id && sel.year === y;
                       return (
                         <td key={y}>
@@ -136,6 +152,8 @@ export default function SuccessionPlan() {
                               </span>
                             ))}
                             {free > 0 && <span className="hole" title={`${free} ${free === 1 ? "wolne miejsce" : "wolne miejsca"}`}>+</span>}
+                            {freeNew > 0 && <span className="hole nowe" title={`${freeNew} ${freeNew === 1 ? "nowe miejsce" : "nowe miejsca"}`}>+</span>}
+                            {cutN > 0 && <span className="cutm" title={cutWhy}>−</span>}
                           </button>
                         </td>
                       );
@@ -179,12 +197,21 @@ export default function SuccessionPlan() {
                 <div className="okc"><b>{selSlots.length - selOpen.length}</b><span>z następcą</span></div>
                 <div className="gapc"><b>{selOpen.length}</b><span>wolne</span></div>
               </div>
+              {selChanges.map((c) => (
+                <div key={c.id} className={`box chgbox ${c.kind === "nowe" ? "plus" : "minus"}`}>
+                  <span className="eyebrow">{KIND[c.kind].name} · {c.kind === "nowe" ? `+${c.count}` : `−${c.count}`} {c.kind === "nowe" ? "nowe" : "bez zastępstwa"}{c.project ? ` · ${c.project}` : ""}</span>
+                  <b className="sm">{c.title}</b>
+                  <span className="xs muted">{c.why}</span>
+                </div>
+              ))}
+              {selSlots.length - selNew.length > 0 && (
               <div className="box soft ovl">
                 <span className="eyebrow">Mistrz i wspólna praca</span>
                 {selPos.master ? <span className="sm"><b>{selPos.master.name}</b>, {selPos.master.years} lat stażu · {selPos.master.role}{selPos.master.confirmed ? "" : " · do potwierdzenia"}</span>
                   : <span className="sm">Nikt jeszcze nie zgłosił się na mistrza. Zapytaj kierownika działu.</span>}
-                <Overlap year={sel.year} people={selSlots.filter((s) => s.person).map((s) => s.person!)} free={selOpen.length} />
+                <Overlap year={sel.year} people={selSlots.filter((s) => s.person && s.kind !== "nowe").map((s) => s.person!)} free={selOpen.filter((s) => s.kind !== "nowe").length} />
               </div>
+              )}
               {selSlots.filter((s) => s.person).map((s) => (
                 <div key={s.id} className="stack" style={{ gap: 6 }}>
                   <span className="eyebrow okc">Następca</span>
@@ -193,7 +220,7 @@ export default function SuccessionPlan() {
               ))}
               {selOpen.length > 0 && (
                 <div className="stack" style={{ gap: 8 }}>
-                  <div className="row"><span className="eyebrow gapc">Kandydaci na {selOpen.length === 1 ? "wolne miejsce" : `${selOpen.length} wolne miejsca`}</span><span className="spacer" />
+                  <div className="row"><span className="eyebrow gapc">Kandydaci na {selOpen.length === 1 ? (prof === "nowe" ? "nowe miejsce" : "wolne miejsce") : `${selOpen.length} wolne miejsca`}</span><span className="spacer" />
                     {ai.ready && ranked.length > 0 && <button className="btn small ai" disabled={ai.busy} onClick={() => selPos && ai.run(selPos, ranked)}>{ai.busy ? "AI ocenia…" : ranked.some((p) => aiOf(p)) ? "✦ Oceń ponownie" : "✦ Oceń przez AI"}</button>}
                     <span className="xs muted">{ranked.length} w programie</span></div>
                   {ranked.map((p, k) => (
