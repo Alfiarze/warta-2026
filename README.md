@@ -19,6 +19,7 @@ Nawigacja działa po `#` (np. `/#/tydzien`), więc całość to jedna strona.
 | Ścieżka | Co pokazuje |
 | --- | --- |
 | `#/` | Plan sukcesji 2027–2034: pasek odejść na rok, stanowiska × lata (następca albo luka), ★ stanowiska priorytetowe, „kandydaci / miejsca”, ⏰ ostatni dzwonek na praktykę, licznik spraw. Klik w lukę: mistrz, kandydaci z okolicy, oferta praktyki i „Gdzie szukać” (mapa regionu: gdzie studiują / skąd pochodzą). „Sprawy do wysłania” to lista gotowych wiadomości pogrupowana po stanowiskach. |
+| `#/pracownicy` | Aktualni pracownicy: import eksportu z systemu kadrowo-płacowego (.xlsx albo CSV), z którego bierzemy tylko stanowisko, dział, staż, umowę, rok urodzenia, płeć i prawo do wcześniejszej emerytury. Rok osiągnięcia wieku emerytalnego (60 K / 65 M, wcześniejsza 55 / 60) grupowany po stanowiskach i latach zasila plan sukcesji. Kadry ręcznie korygują rok (korekta przechodzi na kolejne eksporty po numerze ewidencyjnym), przypisują nowe nazwy stanowisk do planu i co kwartał wgrywają nowy eksport z podglądem zmian. |
 | `#/kandydaci` | Jedna baza: według stanowisk (oś lat), według uczelni (konkurs, prowadzący, kroki, stypendia) i lista z filtrami; pełny profil z edycją, notatkami i ręczną zmianą kroku |
 | `#/program` | Pilot 2027, kosztorys (z kosztem priorytetów), symulacja kosztu jednego inżyniera, KPI, odpowiedzi na pytania jury |
 

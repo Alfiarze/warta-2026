@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { COST_PER_HIRE, COST_TOTAL, DEPTS, POSITIONS, STEPS, YEARS, cohort, onStep, rankFor, slots, type Person, type Slot } from "@/lib/mock";
+import { COST_PER_HIRE, COST_TOTAL, DEPTS, STEPS, YEARS, cohort, onStep, rankFor, slots, type Person, type Slot } from "@/lib/mock";
 import { A } from "@/lib/router";
 import { useStore } from "@/lib/store";
 import PersonTile from "./PersonTile";
@@ -11,6 +11,7 @@ import YearView from "./YearView";
 const IconYear = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h10M4 17h6" /><circle cx="18" cy="16" r="3" /></svg>);
 const IconTable = () => (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 4v16" /></svg>);
 
+const shortPl = (iso: string) => iso.split("-").reverse().join(".");
 const lata = (n: number) => (n === 1 ? "rok" : n >= 2 && n <= 4 ? "lata" : "lat");
 
 /** Zakładka w czasie: ile lat następca pracuje z mistrzem, zanim miejsce się zwolni. */
@@ -42,8 +43,8 @@ function Overlap({ year, people, free }: { year: number; people: Person[]; free:
 }
 
 export default function SuccessionPlan() {
-  const { people, addTask, showTasks, say, tasks, done } = useStore();
-  const all = useMemo(() => slots(people), [people]);
+  const { people, addTask, showTasks, say, tasks, done, positions: POSITIONS, staffMeta } = useStore();
+  const all = useMemo(() => slots(people, POSITIONS), [people, POSITIONS]);
   const [dept, setDept] = useState("");
   const [view, setView] = useState<"rok" | "tabela">("tabela");
   const [sel, setSel] = useState<{ pos: string; year: number } | null>(null);
@@ -79,7 +80,7 @@ export default function SuccessionPlan() {
       </div>
 
       <div className="stats">
-        <div className="card stat"><span className="eyebrow">Zwalniane miejsca</span><b>{visible.length}</b><span className="sm muted">stanowiska inżynierskie do 2034</span></div>
+        <div className="card stat"><span className="eyebrow">Zwalniane miejsca</span><b>{visible.length}</b><span className="sm muted">stanowiska inżynierskie do 2034 · <A href="/pracownicy" className="link">z eksportu kadr {shortPl(staffMeta.date)}</A></span></div>
         <div className="card stat ok"><span className="eyebrow">Obsadzone</span><b>{filled}</b><span className="sm muted">mają następcę z programu</span></div>
         <div className="card stat gap"><span className="eyebrow">Wolne</span><b>{visible.length - filled}</b><span className="sm muted">miejsc bez następcy</span></div>
         <div className="card stat dark"><span className="eyebrow">Koszt programu</span><b>{tys(COST_TOTAL)}</b><span className="sm muted">rocznie · ok. {tys(COST_PER_HIRE)} na zatrudnionego inżyniera</span></div>
@@ -151,7 +152,7 @@ export default function SuccessionPlan() {
       )}
 
       <p className="xs muted">
-        Bez nazwisk odchodzących: lata orientacyjne z kadr, decyzja o odejściu należy do pracownika. Mistrz jest dobrowolny, za dodatek. Następców przypisujesz w widoku „Rok po roku” przyciskiem „Dopasuj do stanowisk”. <A href="/program" className="link">Program i koszty</A>
+        Bez nazwisk odchodzących: lata liczymy z eksportu kadr (wiek emerytalny, korekty kadr) w widoku <A href="/pracownicy" className="link">Aktualni pracownicy</A>, decyzja o odejściu należy do pracownika. Mistrz jest dobrowolny, za dodatek. Następców przypisujesz w widoku „Rok po roku” przyciskiem „Dopasuj do stanowisk”. <A href="/program" className="link">Program i koszty</A>
       </p>
 
       {sel && selPos && (

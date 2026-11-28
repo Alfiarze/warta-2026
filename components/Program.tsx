@@ -5,8 +5,6 @@ import { BAD_HIRE, COSTS, COST_TOTAL, KPI, PILOT, POSITIONS, slots } from "@/lib
 import { useStore } from "@/lib/store";
 import { tys, zl } from "./ui";
 
-const GAP = slots().filter((s) => !s.person && s.year >= 2029).length;
-
 const QA: [string, string][] = [
   ["Ile kosztuje jeden inżynier, który zdał egzamin wewnętrzny?",
     "Ok. 88 tys. zł: 308 tys. zł rocznie podzielone przez ok. 3,5 etatu, które program daje co roku w stanie ustalonym (10 praktyk → 4 stypendia → 3–4 etaty). Konwersje to założenie: kalibrujemy je po pierwszym roku na własnych danych."],
@@ -22,7 +20,8 @@ const QA: [string, string][] = [
 
 /** Koszty, pilot, symulacja i KPI programu (zakładka „Koszty i KPI” w Programie). */
 export default function Costs() {
-  const { priority } = useStore();
+  const { priority, people, positions } = useStore();
+  const GAP = Math.max(1, slots(people, positions).filter((s) => !s.person && s.year >= 2029).length);
   const prioCost = priority.size * (500 * 10 + 4800);
   const prioNames = POSITIONS.filter((p) => priority.has(p.id)).map((p) => p.name.toLowerCase()).join(", ");
   const [interns, setInterns] = useState(10);
