@@ -2,7 +2,7 @@
 
 import { A, useRoute } from "@/lib/router";
 import { useStore } from "@/lib/store";
-import { IconBadge, IconSliders, IconCoins, IconGrid, IconMap, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
+import { IconBadge, IconMegaphone, IconSliders, IconCoins, IconGrid, IconMap, IconPhone, IconQr, IconSchool, IconStar, IconUsers } from "./icons";
 
 const MAIN = [
   ["/", "Plan sukcesji", IconGrid],
@@ -11,6 +11,7 @@ const MAIN = [
   ["/program", "Program", IconCoins],
   ["/wydarzenia", "Wydarzenia i wyjazdy", IconMap],
   ["/kryteria", "Kryteria dopasowania", IconSliders],
+  ["/strategia", "Strategia komunikacji", IconMegaphone],
 ] as const;
 
 const EXTERNAL = [
