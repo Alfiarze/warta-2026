@@ -25,7 +25,7 @@ Gdzie działa: „Sprawy do wysłania” (Popraw z AI, Krócej, Cieplej, Formaln
 
 Docker lokalnie: `docker compose --env-file agents/.env up --build`.
 
-Czat (`/api/ai/chat`) łączy się z `https://openrouter.ai/api/v1/chat/completions` bezpośrednio z serwera Next.js. Do czatu wystarcza kontener `web` z `OPENROUTER_API_KEY` ustawionym **w czasie działania**; `WARTA_MODEL` jest opcjonalny. Przy `npm run dev` ustaw klucz w `.env.local` w katalogu głównym. Eksport statyczny nie obsługuje tras API. Serwis Python jest nadal potrzebny do szkiców wiadomości (`/api/ai/draft`).
+Czat (`/api/ai/chat`) i szkice wiadomości (`/api/ai/draft`) łączą się z OpenRouter bezpośrednio z serwera Next.js. Wystarcza kontener `web` z `OPENROUTER_API_KEY` ustawionym **w czasie działania**; `WARTA_MODEL` jest opcjonalny. Przy `npm run dev` ustaw klucz w `.env.local` w katalogu głównym. Jeśli klucz skonfigurowano tylko w serwisie Python, szkice nadal korzystają z tego serwisu. Eksport statyczny nie obsługuje tras API.
 
 Coolify: wybierz **Docker Compose**, plik `/compose.yaml`, i ustaw `OPENROUTER_API_KEY` w zmiennych środowiskowych wdrożenia. Domena wskazuje usługę `web` na porcie `3000`. Compose uruchamia też `agents`; główny `Dockerfile` uruchamia wyłącznie `web`. Po wdrożeniu sprawdź połączenie z terminala kontenera `web`:
 

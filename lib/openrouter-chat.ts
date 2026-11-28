@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { completion, completionError } from "./openrouter";
 
 const requestSchema = z.object({
   history: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().min(1).max(20000) })).min(1).max(24),
@@ -56,16 +57,8 @@ Kolekcje i liczby rekordów: ${JSON.stringify(Object.fromEntries(Object.entries(
   const timeout = AbortSignal.timeout(120_000);
   try {
     for (let turn = 0; turn < 12; turn++) {
-      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: process.env.WARTA_MODEL || "z-ai/glm-5.3-flash", messages, tools: [readTool, proposeTool],
-          reasoning: { effort: "minimal" } }),
-        signal: AbortSignal.any([req.signal, timeout]),
-      });
-      if (!response.ok) {
-        const details: Record<number, string> = { 401: "OpenRouter odrzucił klucz API.", 402: "Brak środków na koncie OpenRouter.", 429: "Osiągnięto limit OpenRouter. Spróbuj ponownie za chwilę." };
-        return error(details[response.status] ?? `OpenRouter zwrócił błąd HTTP ${response.status}.`, response.status === 429 ? 429 : 502);
-      }
+      const response = await completion({ messages, tools: [readTool, proposeTool] }, key, AbortSignal.any([req.signal, timeout]));
+      if (!response.ok) return completionError(response.status);
       const body = await response.json();
       const result = messageSchema.safeParse(body?.choices?.[0]?.message);
       if (!result.success) return error("OpenRouter nie zwrócił wiadomości.", 502);
