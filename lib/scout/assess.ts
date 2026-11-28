@@ -20,7 +20,7 @@ export const aiReady = () => Boolean(process.env.ANTHROPIC_API_KEY || process.en
 
 /* ---------- Kontekst programu dla Claude ---------- */
 
-function context(today: string) {
+export function context(today: string) {
   const unis = Object.entries(UNIS).filter(([k]) => k !== "Liceum").map(([k, u]) => `${k} (${u.name}, ${u.city})`).join(", ");
   const types = Object.entries(EVENT_TYPES).map(([k, t]) => `${k}: ${t.label}`).join("; ");
   const planned = EVENTS0.filter((e) => e.date >= today).map((e) => `${e.date} ${e.city}: ${e.title}`).join("\n");

@@ -3,8 +3,9 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { aiReady, judgeFound, searchWithClaude, type Found, type Verdict } from "./assess";
 import { Blocked, searchDdg } from "./ddg";
+import { agentsReady, searchWithOpenRouter } from "./openrouter";
 import { buildQueries } from "./queries";
-import type { ScoutRun, ScoutState, Signal } from "./types";
+import type { Engine, ScoutRun, ScoutState, Signal } from "./types";
 
 /** Stan asystenta w pliku JSON obok bazy (w Dockerze /app/data). */
 const FILE = process.env.WARTA_SIGNALS ?? path.join(process.env.WARTA_DB ? path.dirname(process.env.WARTA_DB) : path.join(process.cwd(), "data"), "signals.json");
@@ -37,8 +38,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function getState(): Promise<ScoutState> {
   const db = await load();
+  const how = await engine();
   return {
-    lastRun: db.lastRun, running: live.running, queries: buildQueries(), aiReady: aiReady(), engine: engine(),
+    lastRun: db.lastRun, running: live.running, queries: buildQueries(), aiReady: how !== "ddg" || aiReady(), engine: how,
     schedule: `codziennie o ${HOUR}:00`,
     signals: [...db.signals].sort((a, b) => (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.score - a.score || (a.date ?? "9").localeCompare(b.date ?? "9")),
   };
@@ -50,8 +52,16 @@ export async function setStatus(id: string, status: Signal["status"]) {
   await save(db);
 }
 
-/** Skąd brać wyniki: z kluczem szuka Claude (web search Anthropic), bez klucza DuckDuckGo. */
-const engine = () => (process.env.SCOUT_SEARCH ?? (aiReady() ? "claude" : "ddg")) as "claude" | "ddg";
+/**
+ * Skąd brać wyniki: z kluczem Anthropic szuka Claude, z działającym serwisem agentów (klucz OpenRouter)
+ * szuka OpenRouter (web search), a bez żadnego z nich DuckDuckGo. SCOUT_SEARCH wymusza wybór.
+ */
+async function engine(): Promise<Engine> {
+  const forced = process.env.SCOUT_SEARCH as Engine | undefined;
+  if (forced === "claude" || forced === "openrouter" || forced === "ddg") return forced;
+  if (aiReady()) return "claude";
+  return (await agentsReady()) ? "openrouter" : "ddg";
+}
 
 async function viaDdg(queries: string[], db: Db, run: ScoutRun, today: string): Promise<Verdict[]> {
   const byUrl = new Map<string, Found>();
@@ -66,7 +76,7 @@ async function viaDdg(queries: string[], db: Db, run: ScoutRun, today: string): 
     }
     await sleep(2000 + Math.random() * 2000); // grzecznie wobec wyszukiwarki
   }
-  if (errors.length) run.error = `${errors[0]}${run.queries ? ` Przeszło ${run.queries} z ${queries.length} zapytań.` : ""}${aiReady() ? "" : " Z kluczem ANTHROPIC_API_KEY asystent szuka przez Claude."}`;
+  if (errors.length) run.error = `${errors[0]}${run.queries ? ` Przeszło ${run.queries} z ${queries.length} zapytań.` : ""}${aiReady() ? "" : " Uruchom serwis agentów z kluczem OpenRouter (npm run agents) albo ustaw ANTHROPIC_API_KEY, a asystent będzie szukał przez AI."}`;
   run.results = byUrl.size;
   const fresh = [...byUrl.entries()].filter(([k]) => !db.seen[k]).map(([, f]) => f);
   run.fresh = fresh.length;
@@ -82,17 +92,29 @@ async function viaClaude(queries: string[], db: Db, run: ScoutRun, today: string
   return fresh;
 }
 
+async function viaOpenRouter(queries: string[], db: Db, run: ScoutRun, today: string): Promise<Verdict[]> {
+  const { verdicts, searches, dropped } = await searchWithOpenRouter(queries, Object.keys(db.seen), today);
+  run.queries = searches;
+  run.results = verdicts.length;
+  const fresh = verdicts.filter((v) => !db.seen[key(v.url)]);
+  run.fresh = fresh.length;
+  if (dropped) console.log(`[asystent] OpenRouter: pominięto ${dropped} okazji z adresem spoza wyników wyszukiwania`);
+  return fresh;
+}
+
 /** Jedno przejście: wyszukaj, odsiej już widziane, oceń, zapisz. */
 export async function runScout(): Promise<ScoutRun> {
   if (live.running) throw new Error("Wyszukiwanie już trwa.");
   live.running = true;
   const today = warsaw().day;
-  const how = engine();
-  const run: ScoutRun = { at: new Date().toISOString(), engine: how, queries: 0, results: 0, fresh: 0, found: 0, ai: aiReady() };
+  const how = await engine();
+  const run: ScoutRun = { at: new Date().toISOString(), engine: how, queries: 0, results: 0, fresh: 0, found: 0, ai: how !== "ddg" || aiReady() };
   try {
     const db = await load();
     const queries = buildQueries();
-    const verdicts = how === "claude" ? await viaClaude(queries, db, run, today) : await viaDdg(queries, db, run, today);
+    const verdicts = how === "claude" ? await viaClaude(queries, db, run, today)
+      : how === "openrouter" ? await viaOpenRouter(queries, db, run, today)
+      : await viaDdg(queries, db, run, today);
     const have = new Set(db.signals.map((s) => key(s.url)));
     for (const v of verdicts) {
       const k = key(v.url);

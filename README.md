@@ -41,7 +41,8 @@ Nawigacja działa po `#` (np. `/#/tydzien`), więc całość to jedna strona.
 Codziennie (domyślnie o 6:00 czasu polskiego) szuka okazji na wydarzenie: targi pracy i dni kariery na PŁ, AGH i PCz, konkursy i hackathony, jarmarki i festyny w miastach, z których pochodzą kandydaci, targi edukacyjne w liceach. Zapytania buduje z danych programu (`lib/scout/queries.ts`).
 
 - **Z kluczem Claude** szuka Claude (`claude-opus-5-5` z narzędziem web search Anthropic), a potem zamienia raport na listę okazji z datą, miastem, rodzajem wydarzenia i podpowiedzią, co zrobić. Koszt: kilkanaście wyszukiwań dziennie (ok. 0,01 USD za wyszukiwanie) plus tokeny.
-- **Bez klucza** pyta DuckDuckGo (wersja HTML) i ocenia wyniki prostą regułą słów kluczowych. DuckDuckGo potrafi odmawiać automatycznych zapytań; asystent wtedy kończy przebieg i pokazuje to w zakładce (nie obchodzi zabezpieczeń).
+- **Z serwisem agentów** (klucz OpenRouter w `agents/.env`, `npm run agents`) szuka przez OpenRouter: agent Pydantic AI z wyszukiwarką OpenRouter (paczki po 4 zapytania równolegle), a drugi agent zamienia raport na okazje. Zostają tylko okazje, których adres jest wśród źródeł zwróconych przez wyszukiwarkę. Pełny przebieg to ok. 20 wyszukiwań; koszt widać na koncie OpenRouter (ok. 0,007 USD za wyszukiwanie z 5 wynikami).
+- **Bez żadnego klucza** pyta DuckDuckGo (wersja HTML) i ocenia wyniki prostą regułą słów kluczowych. DuckDuckGo potrafi odmawiać automatycznych zapytań; asystent wtedy kończy przebieg i pokazuje to w zakładce (nie obchodzi zabezpieczeń).
 
 „Zaplanuj” otwiera formularz wydarzenia wypełniony danymi z sygnału.
 
@@ -49,7 +50,7 @@ Codziennie (domyślnie o 6:00 czasu polskiego) szuka okazji na wydarzenie: targi
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Klucz do Claude. Bez niego wyniki ocenia prosta reguła słów kluczowych (oznaczone „bez AI”). |
 | `SCOUT_SCHEDULE` | `1` włącza codzienny harmonogram (domyślnie włączony w produkcji, wyłączony w `npm run dev`), `0` wyłącza. |
-| `SCOUT_SEARCH` | `claude` albo `ddg`: wymusza źródło wyników (domyślnie `claude`, gdy jest klucz). |
+| `SCOUT_SEARCH` | `claude`, `openrouter` albo `ddg`: wymusza źródło wyników (domyślnie: Claude, gdy jest `ANTHROPIC_API_KEY`; potem OpenRouter, gdy działa serwis agentów; na końcu DuckDuckGo). |
 | `SCOUT_HOUR` | Godzina codziennego wyszukiwania, czas polski (domyślnie `6`). |
 | `WARTA_SIGNALS` | Plik ze stanem asystenta (domyślnie `signals.json` obok `WARTA_DB`, lokalnie `data/signals.json`). |
 

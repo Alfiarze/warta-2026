@@ -20,6 +20,8 @@ export type Signal = {
   by: "ai" | "reguły";
 };
 
-export type ScoutRun = { at: string; engine: "claude" | "ddg"; queries: number; results: number; fresh: number; found: number; ai: boolean; error?: string };
+export type Engine = "claude" | "openrouter" | "ddg";
 
-export type ScoutState = { lastRun: ScoutRun | null; running: boolean; queries: string[]; signals: Signal[]; aiReady: boolean; engine: "claude" | "ddg"; schedule: string };
+export type ScoutRun = { at: string; engine: Engine; queries: number; results: number; fresh: number; found: number; ai: boolean; error?: string };
+
+export type ScoutState = { lastRun: ScoutRun | null; running: boolean; queries: string[]; signals: Signal[]; aiReady: boolean; engine: Engine; schedule: string };
