@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { aiSystem, type AiResult, type Criterion } from "@/lib/criteria";
+import { routerJson } from "@/lib/openrouter-json";
 
 /** Ocena dopasowania przez Claude: tylko kryteria tekstowe (kierunek, koło, zaangażowanie, motywacja). Resztę liczy algorytm w przeglądarce. */
 
@@ -46,33 +47,41 @@ export async function assessMatch(req: MatchRequest): Promise<{ results: Record<
   const ai = req.criteria.filter((c) => c.by === "ai");
   const people = req.people.slice(0, 8);
   if (!ai.length || !people.length) return { results: {}, model: MODEL };
-  const client = new Anthropic();
-  const res = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    ...FALLBACK,
-    output_config: { effort: "medium", format: betaZodOutputFormat(Schema) },
-    system: aiSystem(req.criteria),
-    messages: [{
-      role: "user",
-      content: `Stanowisko: ${req.pos.name} (dział: ${req.pos.dept}). Kierunki, z których zwykle rekrutujemy: ${req.pos.fields.join(", ")}.
+  const user = `Stanowisko: ${req.pos.name} (dział: ${req.pos.dept}). Kierunki, z których zwykle rekrutujemy: ${req.pos.fields.join(", ")}.
 
 Oceń każdego kandydata w kryteriach: ${ai.map((c) => c.id).join(", ")}. Zwróć jeden obiekt na kandydata.
 
 <kandydaci>
 ${people.map(describe).join("\n\n")}
-</kandydaci>`,
-    }],
-  });
-  if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error("Model nie zwrócił oceny.");
+</kandydaci>`;
+  let out: z.infer<typeof Schema>;
+  let model = MODEL;
+  if (process.env.OPENROUTER_API_KEY) {
+    // Ten sam dostawca co czat i szkice: OpenRouter.
+    out = await routerJson(aiSystem(req.criteria), user, Schema);
+    model = process.env.WARTA_MODEL || "z-ai/glm-5.3-flash";
+  } else {
+    const client = new Anthropic();
+    const res = await client.beta.messages.parse({
+      model: MODEL,
+      max_tokens: 16000,
+      ...FALLBACK,
+      output_config: { effort: "medium", format: betaZodOutputFormat(Schema) },
+      system: aiSystem(req.criteria),
+      messages: [{ role: "user", content: user }],
+    });
+    if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error("Model nie zwrócił oceny.");
+    out = res.parsed_output;
+    model = res.model;
+  }
   const byId = new Map(ai.map((c) => [c.id, c]));
   const ids = new Set(people.map((p) => p.id));
   const results: Record<string, AiResult> = {};
-  for (const k of res.parsed_output.kandydaci) {
+  for (const k of out.kandydaci) {
     if (!ids.has(k.id)) continue;
     const scores: AiResult["scores"] = {};
     for (const s of k.kryteria) if (byId.has(s.id)) scores[s.id] = { pts: snap(byId.get(s.id), s.punkty), why: s.uzasadnienie };
     results[k.id] = { scores, check: k.do_sprawdzenia };
   }
-  return { results, model: res.model };
+  return { results, model };
 }

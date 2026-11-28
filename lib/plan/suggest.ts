@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Change } from "@/lib/changes";
+import { routerJson } from "@/lib/openrouter-json";
 
 /** Propozycje zmian w zespole od Claude: automatyzacja, przejęcie obowiązków, mniejszy zespół, nowe miejsca. */
 
@@ -43,14 +44,7 @@ Zasady:
 - Pisz po polsku, krótko. Zaproponuj 3–4 zmiany, w tym co najmniej jedną nową (rozwój) i jedną, w której nie zastępujemy odejścia.`;
 
 export async function suggestPlan(req: PlanRequest): Promise<Change[]> {
-  const client = new Anthropic();
-  const res = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    ...FALLBACK,
-    output_config: { effort: "medium", format: betaZodOutputFormat(Schema) },
-    system: SYSTEM,
-    messages: [{ role: "user", content: `Zespół inżynierski dziś: ${req.headcount} osób.
+  const user = `Zespół inżynierski dziś: ${req.headcount} osób.
 
 <stanowiska>
 ${req.positions.map((p) => `${p.id}: ${p.name} (${p.dept}); kierunki: ${p.fields.join(", ")}; mistrz: ${p.mentor ?? "brak"}; odejścia: ${JSON.stringify(p.out)}; już bez zastępstwa: ${JSON.stringify(p.cut)}; już nowe miejsca: ${JSON.stringify(p.add)}; kandydaci w programie: ${p.candidates}`).join("\n")}
@@ -58,12 +52,26 @@ ${req.positions.map((p) => `${p.id}: ${p.name} (${p.dept}); kierunki: ${p.fields
 
 <zmiany_na_liscie>
 ${req.changes.map((c) => `${c.status}: ${c.kind} ${c.pos} ${c.year}: ${c.title}`).join("\n") || "(brak)"}
-</zmiany_na_liscie>` }],
-  });
-  if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error("Model nie zwrócił propozycji.");
+</zmiany_na_liscie>`;
+  let props: z.infer<typeof Schema>["propozycje"];
+  if (process.env.OPENROUTER_API_KEY) {
+    props = (await routerJson(SYSTEM, user, Schema)).propozycje;
+  } else {
+    const client = new Anthropic();
+    const res = await client.beta.messages.parse({
+      model: MODEL,
+      max_tokens: 16000,
+      ...FALLBACK,
+      output_config: { effort: "medium", format: betaZodOutputFormat(Schema) },
+      system: SYSTEM,
+      messages: [{ role: "user", content: user }],
+    });
+    if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error("Model nie zwrócił propozycji.");
+    props = res.parsed_output.propozycje;
+  }
   const known = new Map(req.positions.map((p) => [p.id, p]));
   const stamp = Date.now();
-  return res.parsed_output.propozycje.flatMap((x, i): Change[] => {
+  return props.flatMap((x, i): Change[] => {
     const year = Math.min(2034, Math.max(2027, x.year));
     const count = Math.min(3, Math.max(1, x.count));
     const pos = known.get(x.pos);
