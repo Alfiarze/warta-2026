@@ -21,7 +21,19 @@ npm run dev          # w drugim terminalu
 npm run agents:test  # testy walidatora szkiców (bez sieci)
 ```
 
-Gdzie działa: „Sprawy do wysłania” (Popraw z AI, Krócej, Cieplej, Formalniej), wiadomości w profilu kandydata (szkic od zera, odpowiedź na wiadomość studenta, poprawa notatki w gotową wiadomość) oraz nowe sprawy z planu sukcesji i „Gdzie szukać”: pojawia się szablon, a agent w tle podmienia go na szkic pod osobę. Agent nie może wymyślać liczb (kwot, dat, godzin) spoza faktów: walidator odsyła taki szkic do poprawki, a braki trafiają do listy „do sprawdzenia”. Model zmienisz przez `WARTA_MODEL`. W wersji statycznej (`npm run export`) AI jest wyłączone i zostają szablony. Docker: `docker compose up` (aplikacja + agenci).
+Gdzie działa: „Sprawy do wysłania” (Popraw z AI, Krócej, Cieplej, Formalniej), wiadomości w profilu kandydata (szkic od zera, odpowiedź na wiadomość studenta, poprawa notatki w gotową wiadomość) oraz nowe sprawy z planu sukcesji i „Gdzie szukać”: pojawia się szablon, a agent w tle podmienia go na szkic pod osobę. Agent nie może wymyślać liczb (kwot, dat, godzin) spoza faktów: walidator odsyła taki szkic do poprawki, a braki trafiają do listy „do sprawdzenia”. Model zmienisz przez `WARTA_MODEL`. W wersji statycznej (`npm run export`) AI jest wyłączone i zostają szablony.
+
+Docker lokalnie: `docker compose --env-file agents/.env up --build`.
+
+Czat (`/api/ai/chat`) i szkice wiadomości (`/api/ai/draft`) łączą się z OpenRouter bezpośrednio z serwera Next.js. Wystarcza kontener `web` z `OPENROUTER_API_KEY` ustawionym **w czasie działania**; `WARTA_MODEL` jest opcjonalny. Przy `npm run dev` ustaw klucz w `.env.local` w katalogu głównym. Jeśli klucz skonfigurowano tylko w serwisie Python, szkice nadal korzystają z tego serwisu. Eksport statyczny nie obsługuje tras API.
+
+Coolify: wybierz **Docker Compose**, plik `/compose.yaml`, i ustaw `OPENROUTER_API_KEY` w zmiennych środowiskowych wdrożenia. Domena wskazuje usługę `web` na porcie `3000`. Compose uruchamia też `agents`; główny `Dockerfile` uruchamia wyłącznie `web`. Po wdrożeniu sprawdź połączenie z terminala kontenera `web`:
+
+```bash
+node -e "fetch(process.env.WARTA_AGENTS_URL + '/health').then(r => r.json()).then(console.log)"
+```
+
+`ok: true` oznacza, że `agents` odpowiada i ma skonfigurowany klucz. Ten test nie wykonuje płatnego zapytania do modelu.
 
 Nawigacja działa po `#` (np. `/#/tydzien`), więc całość to jedna strona.
 
@@ -36,6 +48,14 @@ Nawigacja działa po `#` (np. `/#/tydzien`), więc całość to jedna strona.
 | `#/kandydaci` | Jedna baza: według stanowisk (oś lat), według uczelni (konkurs, prowadzący, kroki, stypendia) i lista z filtrami; pełny profil z edycją, notatkami i ręczną zmianą kroku |
 | `#/program` | Pilot 2027, kosztorys (z kosztem priorytetów), symulacja kosztu jednego inżyniera, KPI, odpowiedzi na pytania jury |
 
+**Zmiany w zespole** (`#/` → zakładka „Zmiany w zespole”)
+
+Plan nie musi zakładać, że każde odejście zastępujemy. Asystent proponuje zmiany z danych planu (lata odejść, brak mistrza, mało kandydatów, projekty rozwojowe): automatyzację zamiast zastępstwa, przejęcie obowiązków przez inne stanowisko, mniejszy zespół przez naturalne odejście albo nowe miejsca przy rozwoju zakładu (np. paliwa alternatywne, cementy niskoemisyjne). „Poproś AI o propozycje” (`POST /api/plan`, Claude) dokłada kolejne. Kadry przyjmują albo odrzucają propozycje i dodają własne zmiany ręcznie, także nowe stanowiska. Przyjęte zmiany od razu przeliczają plan: w tabeli zdjęte miejsca są przekreślone („−”), nowe zielone („+”), a kandydatów na nowe miejsca ocenia profil „Nowe stanowisko” z kryteriów dopasowania. Zmiany zdejmują tylko miejsca bez przypisanego następcy.
+
+**Kryteria dopasowania** (`#/kryteria`)
+
+Karta 10 kryteriów (0–10 pkt, wagi do 100) dla kandydata na zwalniane albo nowe stanowisko. Twarde dane liczy algorytm w przeglądarce: odległość w km, etap w programie, ocena opiekuna, uprawnienia, związek z regionem, rok dyplomu względem odejścia. Kryteria, które wymagają zrozumienia tekstu (kierunek a stanowisko, koło naukowe i projekty, zaangażowanie, motywacja z notatek), ocenia Claude (`claude-opus-5-5`) przez `POST /api/match` po kliknięciu „Oceń przez AI” w zakładce albo w szufladzie miejsca. Model wybiera poziom z opisów karty i podaje uzasadnienie oraz pytanie do rozmowy; wagi i opisy edytuje się w zakładce, a instrukcja dla modelu buduje się z nich na żywo. Bez klucza (albo w statycznym eksporcie) kryteria tekstowe są szacowane regułami i oznaczone „szac.”.
+
 **Asystent AI w Wydarzeniach** (`#/wydarzenia` → zakładka „Asystent AI”)
 
 Codziennie (domyślnie o 6:00 czasu polskiego) szuka okazji na wydarzenie: targi pracy i dni kariery na PŁ, AGH i PCz, konkursy i hackathony, jarmarki i festyny w miastach, z których pochodzą kandydaci, targi edukacyjne w liceach. Zapytania buduje z danych programu (`lib/scout/queries.ts`).
@@ -48,7 +68,7 @@ Codziennie (domyślnie o 6:00 czasu polskiego) szuka okazji na wydarzenie: targi
 
 | Zmienna | Co robi |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Klucz do Claude. Bez niego wyniki ocenia prosta reguła słów kluczowych (oznaczone „bez AI”). |
+| `ANTHROPIC_API_KEY` | Klucz do Claude. Bez niego wyniki ocenia prosta reguła słów kluczowych (oznaczone „bez AI”), a w „Kryteriach dopasowania” kryteria tekstowe zostają szacunkiem regułą. |
 | `SCOUT_SCHEDULE` | `1` włącza codzienny harmonogram (domyślnie włączony w produkcji, wyłączony w `npm run dev`), `0` wyłącza. |
 | `SCOUT_SEARCH` | `claude`, `openrouter` albo `ddg`: wymusza źródło wyników (domyślnie: Claude, gdy jest `ANTHROPIC_API_KEY`; potem OpenRouter, gdy działa serwis agentów; na końcu DuckDuckGo). |
 | `SCOUT_HOUR` | Godzina codziennego wyszukiwania, czas polski (domyślnie `6`). |

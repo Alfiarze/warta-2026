@@ -20,6 +20,10 @@ export default function PhoneStage({ children }: { children: React.ReactNode }) 
   }, []);
   return (
     <div className="stage">
+      <nav className="stage-mnav" aria-label="Widoki zewnętrzne">
+        <A href="/" className="stage-back">← Panel kadr</A>
+        {VIEWS.map(([h, l]) => <A key={h} href={h} className={h === path ? "on" : undefined}>{l.split(":")[0]}</A>)}
+      </nav>
       <div className="stage-l">
         <A href="/" className="link">← Panel kadr</A>
         <span className="eyebrow">Widok zewnętrzny</span>

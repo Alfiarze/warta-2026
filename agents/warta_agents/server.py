@@ -12,6 +12,7 @@ from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+from .chat import ChatRequest, Reply, answer  # noqa: E402
 from .drafts import Draft, DraftRequest, write_draft  # noqa: E402
 from .model import has_key, model_name  # noqa: E402
 from .scout import ScoutRequest, ScoutResult, scout  # noqa: E402
@@ -55,3 +56,13 @@ async def scout_events(req: ScoutRequest) -> ScoutResult:
     except UnexpectedModelBehavior as e:
         log.warning("Asystent nie dał poprawnej listy: %s", e)
         raise HTTPException(502, "Model nie zwrócił poprawnej listy okazji.") from e
+
+
+@app.post("/chat")
+async def chat(req: ChatRequest) -> Reply:
+    if not has_key():
+        raise HTTPException(503, "Brak OPENROUTER_API_KEY w agents/.env.")
+    try:
+        return await answer(req)
+    except (ModelHTTPError, UnexpectedModelBehavior) as e:
+        raise HTTPException(502, "Nie udało się uzyskać odpowiedzi AI. Spróbuj ponownie.") from e
