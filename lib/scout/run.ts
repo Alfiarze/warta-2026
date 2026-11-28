@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { aiReady, judgeFound, searchWithClaude, type Found, type Verdict } from "./assess";
+import { aiReady, judgeFound, searchWithClaude, searchWithOpenRouter, type Found, type Verdict } from "./assess";
 import { Blocked, searchDdg } from "./ddg";
 import { buildQueries } from "./queries";
 import type { ScoutRun, ScoutState, Signal } from "./types";
@@ -50,8 +50,12 @@ export async function setStatus(id: string, status: Signal["status"]) {
   await save(db);
 }
 
-/** Skąd brać wyniki: z kluczem szuka Claude (web search Anthropic), bez klucza DuckDuckGo. */
-const engine = () => (process.env.SCOUT_SEARCH ?? (aiReady() ? "claude" : "ddg")) as "claude" | "ddg";
+function engine(): ScoutRun["engine"] {
+  const configured = process.env.SCOUT_SEARCH;
+  if (configured === "ddg" || configured === "claude" || configured === "openrouter") return configured;
+  if (process.env.OPENROUTER_API_KEY) return "openrouter";
+  return aiReady() ? "claude" : "ddg";
+}
 
 async function viaDdg(queries: string[], db: Db, run: ScoutRun, today: string): Promise<Verdict[]> {
   const byUrl = new Map<string, Found>();
@@ -66,7 +70,7 @@ async function viaDdg(queries: string[], db: Db, run: ScoutRun, today: string): 
     }
     await sleep(2000 + Math.random() * 2000); // grzecznie wobec wyszukiwarki
   }
-  if (errors.length) run.error = `${errors[0]}${run.queries ? ` Przeszło ${run.queries} z ${queries.length} zapytań.` : ""}${aiReady() ? "" : " Z kluczem ANTHROPIC_API_KEY asystent szuka przez Claude."}`;
+  if (errors.length) run.error = `${errors[0]}${run.queries ? ` Przeszło ${run.queries} z ${queries.length} zapytań.` : ""}`;
   run.results = byUrl.size;
   const fresh = [...byUrl.entries()].filter(([k]) => !db.seen[k]).map(([, f]) => f);
   run.fresh = fresh.length;
@@ -92,7 +96,16 @@ export async function runScout(): Promise<ScoutRun> {
   try {
     const db = await load();
     const queries = buildQueries();
-    const verdicts = how === "claude" ? await viaClaude(queries, db, run, today) : await viaDdg(queries, db, run, today);
+    let verdicts: Verdict[];
+    if (how === "openrouter") {
+      const result = await searchWithOpenRouter(queries, today, new Set(Object.keys(db.seen)), key);
+      run.queries = queries.length;
+      run.results = result.results;
+      run.fresh = result.fresh;
+      verdicts = result.verdicts;
+    } else {
+      verdicts = how === "claude" ? await viaClaude(queries, db, run, today) : await viaDdg(queries, db, run, today);
+    }
     const have = new Set(db.signals.map((s) => key(s.url)));
     for (const v of verdicts) {
       const k = key(v.url);
