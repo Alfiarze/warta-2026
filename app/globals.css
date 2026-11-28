@@ -1360,3 +1360,109 @@ i.cut { background: repeating-linear-gradient(135deg, #d6d6d0 0 3px, #f1f1ed 3px
 .qr-card img { width: min(340px, 80vw); height: auto; border-radius: 12px; border: 1px solid var(--line); }
 .qr-url { word-break: break-all; }
 @media (max-width: 900px) { .qr-open { display: none; } }
+
+/* ---------- Telefon: nic nie przewija się w bok ---------- */
+.plan-m { display: none; }
+@media (max-width: 700px) {
+  /* przełączniki zawijają się zamiast przewijać */
+  .seg { flex-wrap: wrap; overflow: visible; border-radius: 16px; max-width: 100%; }
+  .seg button { flex: 1 1 auto; }
+  .viewtabs .seg { width: 100%; }
+  /* Plan sukcesji: lista stanowisk zamiast tabeli */
+  .plan { display: none; }
+  .plan-m { display: flex; flex-direction: column; }
+  .pm-row { padding: 12px 16px 14px; border-top: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 8px; }
+  .pm-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .pm-h b { font-size: 14.5px; }
+  .pm-h .chip { height: 20px; }
+  .pm-years { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pm-y { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; cursor: pointer; }
+  .pm-y:disabled { cursor: default; opacity: .8; }
+  .pm-yl { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-right: 2px; }
+  .pm-y .succ, .pm-y .hole, .pm-y .cutm { width: 26px; height: 26px; font-size: 10px; }
+  .card-h .legend { gap: 6px 12px; }
+  /* Rok po roku: lata w siatce */
+  .yv-years { display: grid; grid-template-columns: repeat(4, 1fr); overflow: visible; }
+  .yv-y { min-width: 0; padding: 6px 2px; }
+  .yv-y b { font-size: 14px; }
+  /* Schodki etapów: kafelki w siatce zamiast strzałek w rzędzie */
+  .steps-wrap { flex-direction: column; overflow: visible; }
+  .steps-all { width: 100%; flex-direction: row; gap: 8px; padding: 8px; }
+  .steps-all-c { font-size: 18px; }
+  .steps, .yv-grid .steps { display: grid; grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; overflow: visible; padding: 0; }
+  .step, .step:first-child, .step.last, .yv-grid .step, .yv-grid .step:first-child { clip-path: none; border-radius: 12px; margin: 0; padding: 8px 10px; min-height: 0; }
+  .step-c { font-size: 18px; }
+  .step-s { white-space: normal; }
+  /* Program: uczelnie w siatce 2×2, bez karuzeli */
+  .unis.small { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; gap: 8px; }
+  .unis.small .uni { padding: 12px; gap: 6px; }
+  .unis.small .uni .row .chip:not(.dark), .unis.small .uni > .xs { display: none; }
+  .unis.small .uni .h2 { font-size: 13.5px; }
+  .unis.small .uni .funnel b { font-size: 15px; }
+  .unis.small .uni .funnel .xs { font-size: 9.5px; }
+  .timeline { grid-template-columns: 1fr 1fr; overflow: visible; }
+  /* Tabele jako karty */
+  .ctable, .st-table, .mtable, .etable { min-width: 0 !important; }
+  .ctable thead, .st-table thead, .mtable thead, .etable thead { display: none; }
+  .ctable tr, .st-table tr, .mtable tr, .etable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line-2); }
+  .ctable td, .st-table td, .mtable td, .etable td { display: block; padding: 0; border: 0; max-width: none !important; }
+  .ctable td:first-child, .st-table td:first-child, .mtable td:first-child, .etable td:nth-child(2) { grid-column: 1 / -1; }
+  .ctable td:nth-child(5), .ctable td:nth-child(6), .st-table td:nth-child(5), .st-table td:nth-child(2) { grid-column: 1 / -1; }
+  .ctable td::before, .st-table td::before, .mtable td::before, .etable td::before { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+  .ctable td:nth-child(2)::before { content: "Studiuje tu"; } .ctable td:nth-child(3)::before { content: "Pochodzi stąd"; }
+  .ctable td:nth-child(4)::before { content: "Ostatnio byliśmy"; } .ctable td:nth-child(5)::before { content: "Co dalej"; }
+  .ctable td:nth-child(4) { grid-column: 1 / -1; }
+  .st-table td:nth-child(2)::before { content: "Co robimy"; } .st-table td:nth-child(3)::before { content: "Kiedy"; }
+  .st-table td:nth-child(4)::before { content: "Kanał"; } .st-table td:nth-child(5)::before { content: "Przykład"; }
+  .mtable td:nth-child(2)::before { content: "Teraz"; } .mtable td:nth-child(3)::before { content: "Cel na rok"; } .mtable td:nth-child(4)::before { content: "Skąd dane"; }
+  .mtable td:nth-child(4) { grid-column: 1 / -1; }
+  .etable tr { grid-template-columns: repeat(3, 1fr); }
+  .etable td:nth-child(1)::before { content: "Nr ewid."; } .etable td:nth-child(3)::before { content: "Staż"; } .etable td:nth-child(4)::before { content: "Umowa"; }
+  .etable td:nth-child(5)::before { content: "Urodzony"; } .etable td:nth-child(6)::before { content: "Wiek emerytalny"; } .etable td:nth-child(7)::before { content: "Odejście"; }
+  .etable td:nth-child(2) { order: -1; }
+  /* Aktualni pracownicy: prognoza jako lista z latami */
+  .fc { min-width: 0 !important; width: 100%; }
+  .fc thead, .fc tfoot { display: none; }
+  .fc tr { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line-2); }
+  .fc td { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; }
+  .fc td.pos { width: 100%; display: block; position: static; box-shadow: none; }
+  .fc td:has(.fc-0) { display: none; }
+  .fc td::before { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+  .fc td:nth-child(2)::before { content: "2027"; } .fc td:nth-child(3)::before { content: "2028"; } .fc td:nth-child(4)::before { content: "2029"; }
+  .fc td:nth-child(5)::before { content: "2030"; } .fc td:nth-child(6)::before { content: "2031"; } .fc td:nth-child(7)::before { content: "2032"; }
+  .fc td:nth-child(8)::before { content: "2033"; } .fc td:nth-child(9)::before { content: "2034"; } .fc td:nth-child(10)::before { content: "później"; }
+  .fc td.pos::before { content: none; }
+  .fc td:not(.pos) { border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 10px; }
+  section.card[style*="overflow"] { overflow-x: visible !important; }
+}
+@media (max-width: 480px) {
+  .stage-mnav { flex-wrap: wrap; overflow: visible; justify-content: center; }
+  .stage-mnav .stage-back { width: 100%; justify-content: center; }
+}
+@media (max-width: 700px) {
+  .ctable, .st-table, .mtable, .etable, .ctable tbody, .st-table tbody, .mtable tbody, .etable tbody, .plist, .plist tbody { display: block; width: 100%; }
+  .etable .who, .etable .who div { min-width: 0; }
+  .unis.small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .unis.small .uni { min-width: 0; overflow: hidden; }
+  .unis.small .uni .funnel { gap: 4px; }
+}
+@media (max-width: 700px) {
+  .ctable tr, .st-table tr, .mtable tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .etable tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ctable td, .st-table td, .mtable td, .etable td { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 700px) { .st-yr { flex-wrap: wrap; gap: 4px 8px; } .st-yr .chip { white-space: normal; height: auto; min-height: 22px; } }
+@media (max-width: 700px) {
+  /* schodki: jeden rząd równych kafelków, bez podpisów pod spodem */
+  .steps, .yv-grid .steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 5px; }
+  .step, .step:first-child, .step.last, .yv-grid .step, .yv-grid .step:first-child { padding: 8px 6px; align-items: center; text-align: center; gap: 2px; }
+  .step-top { flex-direction: column; gap: 2px; order: 2; }
+  .step-n { display: none; }
+  .step-l, .yv-grid .step-l { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .step-c { font-size: 18px; line-height: 1.1; }
+  .step-s { display: none; }
+  /* uczelnie: same liczby na kolorowych paskach */
+  .unis.small .uni .funnel .xs { display: none; }
+  /* pracownicy: dwie kolumny w karcie */
+  .etable tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

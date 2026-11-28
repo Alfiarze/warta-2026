@@ -183,6 +183,32 @@ export default function SuccessionPlan() {
               </tfoot>
             </table>
           </div>
+          {/* Telefon: zamiast szerokiej tabeli lista stanowisk, a w niej tylko lata z miejscami (bez przewijania w bok). */}
+          <div className="plan-m">
+            {positions.map((p) => {
+              const ys = YEARS.filter((y) => cell(p.id, y).length || p.cut?.[y]);
+              if (!ys.length) return null;
+              return (
+                <div key={p.id} className="pm-row">
+                  <div className="pm-h"><b>{p.name}</b>{p.isNew && <span className="chip ok">nowe</span>}<span className="xs muted">{p.isNew ? "nowe stanowisko" : p.master ? `mistrz: ${p.master.name}` : "bez mistrza"}</span></div>
+                  <div className="pm-years">
+                    {ys.map((y) => {
+                      const c = cell(p.id, y);
+                      return (
+                        <button key={y} className="pm-y" onClick={() => c.length && setSel({ pos: p.id, year: y })} disabled={!c.length}>
+                          <span className="pm-yl">{y}</span>
+                          {c.map((x) => x.person
+                            ? <span key={x.id} className="succ" style={{ background: STEPS.find((st) => st.id === x.person!.step)!.color, color: onStep(x.person!.step) }}>{x.person.name.split(" ").map((w) => w[0]).join("")}</span>
+                            : <span key={x.id} className={`hole${x.kind === "nowe" ? " nowe" : ""}`}>+</span>)}
+                          {(p.cut?.[y] ?? 0) > 0 && <span className="cutm">−</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
 

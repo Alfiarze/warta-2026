@@ -184,7 +184,7 @@ export default function Staff() {
           <span className="sm"><b>{list.length}</b> {osob(list.length)} na liście{cell && <> · {posName(cell.pos)}, {cell.year === "later" ? `po ${PLAN_TO}` : cell.year} <button className="link" onClick={() => setCell(null)}>wyczyść</button></>}</span>
           <span className="xs muted">Kliknij wiersz, żeby poprawić szacunek.</span>
         </div>
-        <table className="people" style={{ minWidth: 920 }}>
+        <table className="people etable" style={{ minWidth: 920 }}>
           <thead><tr><th style={{ width: 90 }}>Nr ewid.</th><th style={{ width: "30%" }}>Stanowisko</th><th>Staż</th><th>Umowa</th><th>Urodzony</th><th>Wiek emerytalny</th><th>Odejście</th></tr></thead>
           <tbody>
             {list.map((x) => <Row key={x.e.id} x={x} onOpen={() => setEdit(x.e.id)} />)}
