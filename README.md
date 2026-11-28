@@ -2,13 +2,26 @@
 
 Program następców Cementowni Warta: **rekrutacja planowana wstecz od emerytury**. Każde zwalniane stanowisko inżynierskie dostaje następcę z regionu, budowanego od studiów. Uczy go doświadczony inżynier (dobrowolny mistrz za dodatek), zanim odejdzie.
 
-Ta gałąź to **szkielet front-endu na danych przykładowych** (`lib/mock.ts`). Nie ma bazy, logowania ani wysyłki wiadomości: pokazuje, jak produkt ma wyglądać i działać.
+Ta gałąź to **szkielet front-endu na danych przykładowych** (`lib/mock.ts`). Nie ma bazy, logowania ani wysyłki wiadomości: pokazuje, jak produkt ma wyglądać i działać. Szkice wiadomości pisze AI (niżej).
 
 ```bash
 npm install
 npm run dev   # http://localhost:3000
 npm run export  # statyczna wersja w out/ (działa z dowolnego katalogu)
 ```
+
+## Agenci AI (Pydantic AI + OpenRouter)
+
+Wiadomości piszą agenci [Pydantic AI](https://ai.pydantic.dev) w osobnym serwisie Pythona (`agents/`), domyślnie na modelu `z-ai/glm-5.3-flash` z OpenRouter. Front woła `/api/ai/<agent>` (trasa Next przekazuje zapytanie dalej), więc klucz nie trafia do przeglądarki.
+
+```bash
+cp agents/.env.example agents/.env   # wpisz OPENROUTER_API_KEY
+npm run agents       # serwis na :8000 (uv sam instaluje zależności)
+npm run dev          # w drugim terminalu
+npm run agents:test  # testy walidatora szkiców (bez sieci)
+```
+
+Gdzie działa: „Sprawy do wysłania” (Popraw z AI, Krócej, Cieplej, Formalniej), wiadomości w profilu kandydata (szkic od zera, odpowiedź na wiadomość studenta, poprawa notatki w gotową wiadomość) oraz nowe sprawy z planu sukcesji i „Gdzie szukać”: pojawia się szablon, a agent w tle podmienia go na szkic pod osobę. Agent nie może wymyślać liczb (kwot, dat, godzin) spoza faktów: walidator odsyła taki szkic do poprawki, a braki trafiają do listy „do sprawdzenia”. Model zmienisz przez `WARTA_MODEL`. W wersji statycznej (`npm run export`) AI jest wyłączone i zostają szablony. Docker: `docker compose up` (aplikacja + agenci).
 
 Nawigacja działa po `#` (np. `/#/tydzien`), więc całość to jedna strona.
 

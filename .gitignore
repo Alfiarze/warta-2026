@@ -42,3 +42,9 @@ next-env.d.ts
 
 # baza SQLite
 /data/*.db*
+!.env.example
+
+# serwis agentów (Python)
+/agents/.venv/
+__pycache__/
+.pytest_cache/

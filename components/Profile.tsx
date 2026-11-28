@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { CITIES, POSITIONS, UNIS, fits, stay } from "@/lib/mock";
 import { A } from "@/lib/router";
+import { positionFacts, recipientOf, threadOf, type Tweak } from "@/lib/ai";
 import { useStore } from "@/lib/store";
+import AiDraft from "./AiDraft";
 import { Avatar, Path, StayChip, StepChip } from "./ui";
 
 const slotLabel = (slot?: string) => {
@@ -31,6 +33,20 @@ export default function Profile() {
     ["Przypomnienie", `Cześć ${first}, przypominamy o terminie zgłoszeń. Wystarczy odpisać tutaj. Dominika, kadry Warty`],
     ["Gratulacje", `Gratulacje, ${first}! Opiekun bardzo dobrze ocenił Twoją pracę. Dominika, kadry Warty`],
   ];
+  const replying = thread.at(-1)?.from === "student";
+  const [slotPos, slotYear] = p.slot?.split("-") ?? [];
+  const aiRequest = (tw: Tweak) => ({
+    channel: "aplikacja" as const,
+    purpose: replying ? "Odpowiedź na ostatnią wiadomość studenta w aplikacji" : "Wiadomość w aplikacji: kolejny krok w programie",
+    recipient: recipientOf(p),
+    thread: threadOf(thread),
+    facts: [
+      ...positionFacts(POSITIONS.find((x) => x.id === slotPos), slotYear),
+      `Proponowany kolejny krok: ${nextStep}`,
+      ...open.map((t) => `Otwarta sprawa: ${t.action} (${t.due})`),
+    ],
+    ...tw,
+  });
 
   return (
     <>
@@ -77,7 +93,8 @@ export default function Profile() {
               {templates.map(([k, v]) => <button key={k} className="chip tpl" onClick={() => setMsg(v)}>{k}</button>)}
             </div>
             <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (!msg.trim()) return; sendMsg(p.id, msg.trim()); setMsg(""); say(`Wysłano do aplikacji: ${p.name}`); }}>
-              <textarea className="inp msg-in" rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={`Napisz do ${first}…`} aria-label="Treść wiadomości" />
+              <textarea className="inp msg-in" rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={`Napisz do ${first}… albo wpisz w skrócie, o co chodzi, i kliknij „Popraw z AI”`} aria-label="Treść wiadomości" />
+              <AiDraft key={p.id} value={msg} onChange={setMsg} request={aiRequest} />
               <div className="row"><button className="btn small" disabled={!msg.trim()}>Wyślij do aplikacji</button>{p.id === "kacper" && <A href="/student" className="link">Zobacz w telefonie Kacpra →</A>}</div>
             </form>
           </div>

@@ -1010,3 +1010,10 @@ button.box.gapbox { cursor: pointer; font: inherit; color: inherit; }
 .fc-n.later.on { background: var(--ink-2); color: #fff; }
 .fc-0 { color: var(--line); }
 .filters .seg { align-self: flex-end; }
+
+/* Pasek AI pod polem wiadomości */
+.ai-bar { display: flex; flex-direction: column; gap: 6px; }
+.chip.tpl.ai { color: var(--blue); border-color: var(--info-bg); background: var(--info-bg); }
+.chip.tpl:disabled { opacity: .55; cursor: default; }
+.ai-check { margin: 0; padding: 6px 10px 6px 26px; border-radius: 8px; background: var(--gap-bg); color: var(--gap); }
+.ai-check li + li { margin-top: 2px; }

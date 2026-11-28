@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { POSITIONS } from "@/lib/mock";
+import { taskRequest } from "@/lib/ai";
 import { useStore } from "@/lib/store";
+import AiDraft from "./AiDraft";
 import { Avatar } from "./ui";
 
 /** Sprawy do załatwienia: jedna lista wiadomości, pogrupowana po stanowiskach, z której kadry wysyłają oferty. */
 export default function Tasks() {
-  const { tasksOpen, showTasks, openTasks, tasks, done, markDone, markLater, people, say, openProfile, profile, sendMsg } = useStore();
+  const { tasksOpen, showTasks, openTasks, tasks, done, markDone, markLater, people, say, openProfile, profile, sendMsg, positions } = useStore();
   const [msgs, setMsgs] = useState<Record<string, string>>({});
   if (tasksOpen === false) return null;
   const only = typeof tasksOpen === "string" ? tasksOpen : null;
@@ -44,6 +46,8 @@ export default function Tasks() {
                     <div className="row">
                       <span className="chip info">{t.kind}</span>
                       {t.slot && <span className="chip">zasila: {t.slot.split("-")[1]}</span>}
+                      {t.ai === "pending" && <span className="chip info">AI pisze szkic…</span>}
+                      {t.ai === "error" && <span className="chip" title="Serwis AI nie odpowiedział">szablon</span>}
                       <span className="spacer" />
                       <span className="xs muted">{t.due}</span>
                     </div>
@@ -58,6 +62,10 @@ export default function Tasks() {
                       {t.channel}: {t.action.toLowerCase()}
                       <textarea rows={4} value={msgs[t.id] ?? t.message} disabled={isDone} onChange={(e) => setMsgs({ ...msgs, [t.id]: e.target.value })} />
                     </label>
+                    {!isDone && (
+                      <AiDraft value={msgs[t.id] ?? t.message} onChange={(text) => setMsgs((m) => ({ ...m, [t.id]: text }))} check={t.check}
+                        disabled={t.ai === "pending"} request={(tw) => taskRequest(t, person, positions, tw)} />
+                    )}
                     <div className="row">
                       {isDone ? <span className="chip ok">wysłano</span> : (
                         <>

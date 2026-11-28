@@ -13,7 +13,9 @@ type Store = {
   priority: Set<string>;
   togglePriority: (pos: string) => void;
   tasks: Task[];
-  addTask: (t: Omit<Task, "id">) => void;
+  /** Zwraca id nowej sprawy (np. żeby podmienić szablon na szkic AI). */
+  addTask: (t: Omit<Task, "id">) => string;
+  updateTask: (id: string, patch: Partial<Task>) => void;
   done: Set<string>;
   markDone: (id: string) => void;
   later: Set<string>;
@@ -86,7 +88,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     priority,
     togglePriority: (pos) => setPriority((s) => { const n = new Set(s); if (n.has(pos)) n.delete(pos); else n.add(pos); return n; }),
     tasks,
-    addTask: (t) => setTasks((ts) => [{ ...t, id: `t${Date.now()}` }, ...ts]),
+    addTask: (t) => { const id = `t${Date.now()}${Math.random().toString(36).slice(2, 6)}`; setTasks((ts) => [{ ...t, id }, ...ts]); return id; },
+    updateTask: (id, patch) => setTasks((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t))),
     done,
     markDone: (id) => setDone((s) => new Set(s).add(id)),
     later,
