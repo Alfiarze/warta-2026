@@ -32,6 +32,7 @@ export function useSignals() {
 
 const when = (iso: string) => new Date(iso).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+const engines = { openrouter: "OpenRouter", claude: "Claude", ddg: "DuckDuckGo" };
 
 export default function Scout({ sig, onPlan }: { sig: ReturnType<typeof useSignals>; onPlan: (p: PlanInit) => void }) {
   const [tab, setTab] = useState<Signal["status"]>("new");
@@ -59,12 +60,12 @@ export default function Scout({ sig, onPlan }: { sig: ReturnType<typeof useSigna
           <span className="eyebrow">Asystent AI · {state.schedule}</span>
           <h2 className="h2">Sygnały: gdzie warto się pokazać</h2>
           <p className="sm muted" style={{ margin: 0, maxWidth: 680 }}>
-            Codziennie {state.engine === "claude" ? "Claude przeszukuje sieć" : "przeszukuje DuckDuckGo"}: targi pracy i dni kariery na uczelniach partnerskich, konkursy i hackathony,
+            Asystent codziennie szuka przez {engines[state.engine]}: targi pracy i dni kariery na uczelniach partnerskich, konkursy i hackathony,
             jarmarki i festyny w miastach, z których pochodzą kandydaci, targi edukacyjne w liceach. {state.aiReady ? "Odrzuca szum i zostawia konkretne okazje z datą, miastem i podpowiedzią, co zrobić." : null}
           </p>
           <span className="xs muted">
             {state.running ? "Szukam teraz… to trwa od jednej do kilku minut."
-              : last ? <>Ostatnio: {when(last.at)} · {last.engine === "claude" ? "Claude" : "DuckDuckGo"}, {last.queries} wyszukiwań · {last.fresh} nowych źródeł · <b>{last.found} {last.found === 1 ? "sygnał" : "sygnałów"}</b></>
+              : last ? <>Ostatnio: {when(last.at)} · {engines[last.engine]} · {last.queries} wyszukiwań · {last.fresh} nowych źródeł · <b>{last.found} {last.found === 1 ? "sygnał" : "sygnałów"}</b></>
                 : "Jeszcze nie szukał."}
           </span>
           {last?.error && !state.running && <span className="xs" style={{ color: "var(--gap)" }}>{last.error}</span>}
@@ -75,7 +76,7 @@ export default function Scout({ sig, onPlan }: { sig: ReturnType<typeof useSigna
       {!state.aiReady && (
         <div className="box prio">
           <b className="sm">Tryb bez AI: DuckDuckGo i prosta reguła słów kluczowych</b>
-          <span className="sm">Ustaw <code>ANTHROPIC_API_KEY</code> na serwerze, a asystent będzie szukał przez Claude: sam dobierze wyszukiwania, odróżni przyszłe wydarzenie od relacji z zeszłego roku, wyciągnie datę i miasto, podpowie, co zrobić. DuckDuckGo potrafi odmawiać automatycznych zapytań.</span>
+          <span className="sm">Wyszukiwanie z AI korzysta z tego samego klucza co czat: <code>OPENROUTER_API_KEY</code> w usłudze web.</span>
         </div>
       )}
 
