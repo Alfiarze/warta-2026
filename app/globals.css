@@ -1164,3 +1164,5 @@ i.cut { background: repeating-linear-gradient(135deg, #d6d6d0 0 3px, #f1f1ed 3px
 .viewtabs .seg { flex: none; }
 @media (max-width: 1400px) { .viewtabs-l button small { display: none; } .viewtabs-l button { padding: 12px 14px; } }
 @media (max-width: 1400px) { .viewtabs .seg button { padding: 0 9px; font-size: 12.5px; } .viewtabs-l button { padding: 12px 12px; gap: 8px; } }
+.badge.click { cursor: pointer; transition: transform .1s, box-shadow .15s; }
+.badge.click:hover { transform: scale(1.12); box-shadow: 0 0 0 3px rgba(194, 65, 12, .18); }
